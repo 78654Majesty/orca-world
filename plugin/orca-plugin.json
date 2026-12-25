@@ -1,0 +1,149 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "orca-world",
+  "name": "OrcaWorld",
+  "version": "0.1.0",
+  "description": "OrcaWorld (Orca世界) — 8-bit retro pixel AI Agent World & Multi-Team Orchestration Workbench plugin for Orca.",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "engines": {
+    "orca": ">=1.4.259"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "dist/worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "workbench",
+        "title": "OrcaWorld",
+        "icon": "bot",
+        "entry": "dist/ui/panel.html"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "canvas",
+        "title": "OrcaWorld",
+        "extensions": [
+          ".orcaworld",
+          ".orcateam"
+        ],
+        "entry": "dist/ui/canvas.html",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "canvas",
+        "title": "New OrcaWorld Canvas",
+        "extension": ".orcaworld",
+        "template": "templates/canvas.orcaworld"
+      }
+    ],
+    "commands": [
+      {
+        "id": "orca-world.open",
+        "title": "OrcaWorld: Open panel"
+      },
+      {
+        "id": "orca-world.openCanvas",
+        "title": "OrcaWorld: Open canvas"
+      },
+      {
+        "id": "orca-world.refresh",
+        "title": "OrcaWorld: Refresh"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "team-status",
+        "text": "OrcaWorld",
+        "icon": "bot",
+        "tooltip": "OrcaWorld (Orca世界)",
+        "command": "orca-world.open"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      },
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "cliPath",
+        "title": "Orca CLI path",
+        "description": "Leave empty to find it automatically.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "dashboardEnabled",
+        "title": "Browser dashboard",
+        "description": "Optionally serve OrcaWorld on 127.0.0.1 for local browser access.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "dashboardPort",
+        "title": "Dashboard port",
+        "description": "First port to try on 127.0.0.1. The next free one is used if it is busy.",
+        "type": "integer",
+        "default": 4790,
+        "minimum": 1024,
+        "maximum": 65000
+      },
+      {
+        "key": "dashboardControls",
+        "title": "Allow controls from the browser dashboard",
+        "description": "Allow the local browser dashboard to send control actions. Turn off for view-only.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "actAsCoordinator",
+        "title": "Act as the Run coordinator",
+        "description": "Allow running orchestration commands with the Run coordinator handle after confirmation.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "checkUpdates",
+        "title": "Check for updates",
+        "description": "Disabled by default for local OrcaWorld builds.",
+        "type": "boolean",
+        "default": false
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "notifications:show"
+    }
+  ]
+}
