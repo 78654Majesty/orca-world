@@ -4,14 +4,16 @@
 
 **English** | [简体中文](./README.zh-CN.md)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-FACC15?style=flat-square&labelColor=1B1B2F)](./LICENSE)
-[![Orca Plugin v2](https://img.shields.io/badge/Orca-Plugin%20v2-38BDF8?style=flat-square&labelColor=1B1B2F)](#installation)
-[![UI Style: 8-bit Pixel](https://img.shields.io/badge/UI-8--bit%20Pixel-4ADE80?style=flat-square&labelColor=1B1B2F)](#feature-gallery)
-[![i18n: EN / 中文](https://img.shields.io/badge/i18n-EN%20%2F%20%E4%B8%AD%E6%96%87-C084FC?style=flat-square&labelColor=1B1B2F)](#feature-gallery)
+### Multi-Agent Squad Orchestration & Mission Control Plugin for Orca
 
-> **Your 8-bit AI Agent World for Orca — Build your pixel party, track quests, and watch them ship while you dream.**
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
+[![Orca Plugin v2](https://img.shields.io/badge/Orca-Plugin%20v2-0ea5e9?style=flat-square)](#how-to-install--get-started)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6?style=flat-square)](#architecture--development)
+[![i18n: EN / 中文](https://img.shields.io/badge/i18n-EN%20%2F%20%E4%B8%AD%E6%96%87-16a34a?style=flat-square)](#additional-experience-details)
 
-![OrcaWorld Light Parchment Quest Log](./docs/images/dashboard-light.png)
+> Turn isolated Orca Bots and Workers into organized multi-role squads — refine rough ideas through structured team consensus, visualize parallel execution on swimlanes, and approve key milestones from one command dashboard.
+
+![OrcaWorld Mission Dashboard](./docs/images/en/dashboard.png)
 
 </div>
 
@@ -19,53 +21,97 @@
 
 ## Why OrcaWorld?
 
-When multiple AI bots, sub-agents, and workspace sessions run in parallel inside [Orca](https://orca.so), tracking who owns what, where decisions are blocked, and how roles collaborate across repositories quickly turns into tab-switching fatigue.
+Running multiple AI agents in [Orca](https://orca.so) is powerful, but once several bots and workspaces run in parallel, context fractures across chats, branches, and worktrees. OrcaWorld adds a structured **Squad Orchestration & Mission Control** layer on top of Orca:
 
-**OrcaWorld (`orca-world`)** turns your Orca multi-agent workflow into an authentic **8-bit Retro Pixel AI Party Command Center**:
-
-- **Quest Log & 4-Cell Clickable HUD** — Separates `BOSS ASK` (Needs You), `ACTIVE` (In Progress), `DONE` (Delivered), and `IDLE` (Workspace Sessions) with zero status conflation and segmented 8-bit XP progress bars.
-- **Custom 8-bit Grouped Filter & 2-Level Ownership Tree** — Accessible pixel dropdowns (`role="combobox"` / `listbox`) with consistent `[Team]`, `[Bot]`, and `[Project]` prefixes, plus a default-expanded 2-level ownership tree (`├─` / `└─`) so historical sessions stay organized without drowning out active quests.
-- **4-Role Swimlane Quest Roadmap + Fit Zoom** — Deterministic 1:1 pixel-aligned SVG Bezier roadmap connecting Lead Brief → Dynamic Team Roles → Workspace Execution → Delivery Package, with `Fit / 75% / 100%` viewport controls so docked inspectors never clip columns.
-- **8-bit IM Role Chat Stream** — Right-aligned warm gold Owner bubbles and left-aligned AI role bubbles with square pixel avatars and deterministic high-contrast role highlight colors (CTO, Dev, QA, PM, and custom roles), plus a collapsible pinned consensus banner.
-- **RPG Dialogue Box Owner Decision Gate** — Displays each item's real live Needs You question & options with optimistic version locking, backend 60-second `(item, version)` idempotency deduplication, instant UI submit lock, and bounded auto-sync polling so rapid clicks never send duplicate handoffs.
-- **Light Parchment & Dark Dungeon + Full EN / 简体中文 i18n** — Zero external font CDN dependency (100% offline/CSP-safe), crisp Chinese + English readability, adapting seamlessly from a **485px Orca sidebar** to a **1200px+ full-screen `.orcaworld` canvas**.
-- **Dynamic Multi-Team & Custom Role Engine** — Configure multiple squads (Software Delivery, Quantitative Strategy, or Custom), bind existing Orca Bots or virtual workers, and map multi-repo workspaces with tri-state repo selection.
+| Pain Point | Single-Agent Chat / Scattered Sidebars | OrcaWorld |
+| --- | --- | --- |
+| **Requirement Clarity** | You have to write a full spec up front, or the agent guesses missing constraints. | Throw a rough 1-sentence idea to a squad; roles debate edge cases, break down tasks, and lock a pinned **Consensus Card**. |
+| **Multi-Role Collaboration Visibility** | Parallel bot/worker progress is buried inside separate terminal logs and chat threads. | Live **4-Column Swimlane Topology** maps Lead Alignment → Team Roles → Workspace Output → Delivery Package at a glance. |
+| **Global Multi-Repo Overview** | Switching across projects, standalone bots, and idle sessions requires constant hunting. | One **Mission Dashboard** aggregates all 3 sources with a 4-cell status HUD, `[Team]`/`[Bot]`/`[Project]` filters, and a 2-level ownership tree. |
+| **Approval & Rework Loop** | Easy to miss blocked items, double-submit replies, or lose context when sending work back. | Built-in **Human-in-the-Loop Decision Gate** shows live multi-choice options, prevents duplicate clicks, auto-syncs status, and wakes the Lead Bot on rework. |
 
 ---
 
-## Feature Gallery
+## Core Concepts & Capabilities
 
-### 1. Dark Dungeon HUD & Custom 8-bit Grouped Dropdown
-Accessible `PixelSelect` dropdowns replace mismatched native OS selects, organizing every owner cleanly under `TEAMS`, `BOTS`, and `PROJECTS`:
+### 1. Mission Dashboard — One View for All Work
 
-![OrcaWorld Dark Dungeon HUD with PixelSelect Dropdown](./docs/images/dashboard-dark.png)
+The **Mission Dashboard** (`Quest Log`) is your global control room. It automatically aggregates three live work sources in Orca without duplicating items:
 
-### 2. 485px Narrow Orca Sidebar Layout
-Built specifically for Orca's right sidebar: compact `OW` crest header with breathing room, 2×2 clickable HUD, stacked quest cards, and zero horizontal overflow:
+- **Multi-Team Squad Demands** — Structured quests coordinated by your configured squads.
+- **Standalone Orca Bot Tasks** — Items owned by independent bots that are not bound to a specific squad.
+- **Native Project Workspace Sessions** — Active or idle agent sessions across your local Orca git repositories and folders.
 
-<p align="center">
-  <img src="./docs/images/sidebar-narrow.png" alt="OrcaWorld 485px Narrow Sidebar" width="440" />
-</p>
+A clickable **4-cell status HUD** (`Boss Ask / Needs You`, `Active`, `Done`, `Idle`) separates decisions waiting on you from active execution, truly delivered items, and idle workspace sessions. Grouped owner dropdowns (`[Team]`, `[Bot]`, `[Project]`) and a default-expanded **2-level ownership tree** keep historical work tidy while keeping urgent items pinned at the top.
 
-### 3. 4-Role Swimlane Quest Roadmap & 8-bit IM Chat Stream
-Click any quest to inspect its full 4-column Swimlane Roadmap in `Fit` mode alongside the docked Inspector Drawer with color-coded AI role chat bubbles on the left and Owner messages on the right:
-
-![OrcaWorld 4-Role Swimlane and 8-bit IM Chat Stream](./docs/images/swimlane-im-light.png)
-
-### 4. RPG Dialogue Box — Safe Owner Decision Gate
-When a Bot asks for approval (`Needs You`), OrcaWorld renders an 8-bit RPG Dialogue Box with the item's live question, recommended option tag, dry-run command preview, duplicate-submit protection, and automatic status sync:
-
-![OrcaWorld Dark Dungeon RPG Dialogue Box](./docs/images/rpg-dialogue-dark.png)
+![OrcaWorld Mission Dashboard](./docs/images/en/dashboard.png)
 
 ---
 
-## Installation
+### 2. Squad Configuration — Dynamic Multi-Team & Custom Roles
+
+**Squad Configuration** (`Party Config`) lets you model real working teams instead of treating every task as a single generic prompt. Roles are completely dynamic and **not hardcoded to software engineering**:
+
+- **Software Delivery Squad** — Lead CTO + Dev + QA + PM bound to multi-repo codebases (with Git diff and test verification).
+- **Content & Docs Guild** — Editorial Lead + Technical Writer + Reviewer bound to documentation repos or non-Git content folders.
+- **Data & Research Party** — Research Director + Data Collector + Strategy Analyst + Risk Reviewer for reports and backtests.
+
+For each squad, you assign a **Lead Bot** (your entry point that receives new demands and coordinates execution), add/reorder custom roles (binding either an existing Orca Bot or a lightweight virtual worker dispatched by the Lead Bot), and bind target repositories or sub-apps with a tri-state folder tree.
+
+![OrcaWorld Squad Configuration](./docs/images/en/squad-config.png)
+
+---
+
+### 3. How a Squad Refines Requirements & Collaborates
+
+This is the core workflow of OrcaWorld: **you do not need a 10-page PRD before starting**. You start with a rough idea, and your squad refines it into an agreed plan before shipping.
+
+```mermaid
+flowchart LR
+  A["1. Rough Idea<br/>(+ New Quest)"] --> B["2. Role Group Chat<br/>& Consensus Card"]
+  B --> C["3. 4-Column Swimlane<br/>Parallel Execution"]
+  C --> D["4. Decision Gate<br/>(Needs You)"]
+  D -->|Approve| E["5. Ship & Verify<br/>Delivery Package"]
+  D -->|Rework Notes| B
+```
+
+1. **Throw a Rough Idea (`+ Quest`)** — Pick a squad, optionally check target repositories, and describe your goal in plain language. OrcaWorld saves the brief and hands it to the squad's Lead Bot via Orca's sanctioned orchestration channel.
+2. **Structured Group Chat & Consensus (`Chat & Consensus`)** — The Lead Bot coordinates squad roles to clarify boundaries, challenge risks, split concrete tasks, and define acceptance criteria. Your initial idea appears on the **right**, each AI role appears on the **left** with its own color-coded speaker badge, and the final agreed scope is pinned at the top in a collapsible **Agreed Consensus Card**.
+3. **Live 4-Column Swimlane Topology** — As roles execute, the swimlane maps progress end-to-end across **Lead & Alignment → Team Roles → Workspace & Output → Delivery Package**, with `Fit / 75% / 100%` zoom controls so all columns stay readable alongside the right-hand inspector.
+4. **Pause Safely at Milestones** — Whenever a squad hits a product decision, release gate, or ambiguity, it raises a **Needs You** gate instead of guessing silently.
+5. **Approve or Trigger Closed-Loop Rework** — Approve to move straight to delivery, or send rework feedback to automatically bump the round and wake the Lead Bot with full context — and click **Open Workspace** at any time to inspect code directly in Orca.
+
+![OrcaWorld Swimlane and Role Chat Consensus](./docs/images/en/swimlane-chat.png)
+
+---
+
+### 4. Human-in-the-Loop Decision Gate
+
+When a squad or bot needs your call, clicking the alert opens the **Decision Gate** directly inside the Inspector Drawer:
+
+- **Real Live Options** — Parses the item's live question, recommended option (`REC`), and full option list directly from Orca (no stale hardcoded choices).
+- **Optimistic Version Lock & Dry-Run Preview** — Checks the latest item version before sending and lets you preview the exact `orca` CLI handoff command with **Dry Run**.
+- **Duplicate-Submit Protection & Auto-Sync** — A 60-second backend `(item, version)` idempotency guard plus an instant frontend submission lock prevents accidental double-clicks while bounded auto-polling automatically transitions the quest from `Needs You` to `Active` as soon as the Bot picks it up.
+
+![OrcaWorld Human-in-the-Loop Decision Gate](./docs/images/en/decision-gate.png)
+
+---
+
+### Additional Experience Details
+
+- **Light & Dark Themes**: Light mode is shown above; a full Dark mode is built in with 1-click toggling.
+- **Bilingual Interface**: Switch seamlessly between **English** and **简体中文** from the top bar.
+- **Adaptive Layout & Visual Style**: Responsive from a 485px Orca right sidebar to a full-screen `.orcaworld` canvas, using a crisp high-contrast retro pixel visual language that works 100% offline with zero external font CDN dependencies.
+
+---
+
+## How to Install & Get Started
 
 > **Prerequisites**: [Orca](https://orca.so) (`>= 1.4.259`) with the `orca` CLI available in `PATH`, and Node.js `>= 20`.
 
-### Option 1: Install with AI (Recommended)
+### Method 1: Install with AI (Recommended)
 
-Copy and paste the prompt below directly into **Orca Agent**, **Claude Code**, **Codex**, or **Antigravity**:
+Copy and paste this prompt into **Orca Agent**, **Claude Code**, **Codex**, or **Antigravity**:
 
 ```text
 Please install the OrcaWorld (orca-world) plugin into my local Orca instance:
@@ -77,7 +123,7 @@ Please install the OrcaWorld (orca-world) plugin into my local Orca instance:
 5. Run `orca plugin dev reload --json` and confirm `local.orca-world` is running, then open the panel with `orca plugin open local.orca-world --panel workbench`.
 ```
 
-### Option 2: Manual Installation
+### Method 2: Manual Installation
 
 ```bash
 # 1. Clone the repository
@@ -96,22 +142,16 @@ orca plugin check plugin
 orca plugin dev load ./plugin
 ```
 
-> **Capability Approval**: Because OrcaWorld runs a local Node worker (`trusted-worker`) with least-privilege capabilities (`workspace:read`, `workspace:write`, `agent:read`, `storage:own`, `settings:own`, `notifications:show`), Orca will print an `approval_required` summary with an exact `--approve <fingerprint>` command on first load. Review the permissions and re-run with the printed `--approve <fingerprint>` flag.
+> **Capability Approval**: Because OrcaWorld runs a local Node worker (`trusted-worker`) with least-privilege permissions (`workspace:read`, `workspace:write`, `agent:read`, `storage:own`, `settings:own`, `notifications:show`), Orca will print an `approval_required` prompt with an exact `--approve <fingerprint>` command on first load. Review the permissions and re-run with `--approve <fingerprint>`.
+>
+> To open the panel after loading, run `orca plugin open local.orca-world --panel workbench`. After local code edits, run `npm run build && orca plugin dev reload`.
 
-#### Reloading & Opening the Panel
+### First 3-Minute Quickstart
 
-```bash
-# Reload after rebuilding local changes
-npm run build && orca plugin dev reload
-
-# Open the OrcaWorld panel in Orca's right sidebar
-orca plugin open local.orca-world --panel workbench
-```
-
-#### Troubleshooting
-- **`tsc` reports missing `orca` types**: Run `npm run types` first (`orca plugin types plugin`) to generate `.orca/types/` locally.
-- **Panel does not reflect new UI changes**: Run `npm run build && orca plugin dev reload` and check `orca plugin logs local.orca-world`.
-- **Full-screen canvas**: Click `+ → New OrcaWorld Canvas (.orcaworld)` in Orca's tab bar, or enable **Browser dashboard** in Orca Settings → Plugins → OrcaWorld.
+1. **Create Your First Squad** — Open the **Party Config** (`小队配置`) tab, pick a starter template (or start blank), bind a Lead Bot, customize your roles, and check target repositories. Click **Save Config**.
+2. **Submit a Rough Idea** — Click **+ Quest** (`+ 发起需求`), choose your squad and target repos, write a short goal, preview the dispatch command, and confirm.
+3. **Track Consensus & Parallel Execution** — Open the quest from the **Mission Dashboard** to watch roles refine requirements in **Chat & Consensus**, lock the **Agreed Consensus Card**, and progress across the 4-column **Swimlane**.
+4. **Approve or Request Rework** — When the quest enters **Needs You**, pick an option (or add rework notes) in the **Decision Gate** and submit once — OrcaWorld locks duplicate clicks and syncs status automatically.
 
 ---
 
@@ -119,48 +159,40 @@ orca plugin open local.orca-world --panel workbench
 
 ```text
 orca-world/
-├── plugin/                  # Orca Plugin v2 manifest, icons, templates, built dist/
-│   ├── orca-plugin.json     # Manifest (id: "orca-world", panel + .orcaworld editor + commands)
-│   └── templates/           # Starter .orcaworld canvas template
+├── plugin/                  # Orca Plugin v2 manifest (id: "orca-world"), icons, .orcaworld template, built dist/
 ├── src/
-│   ├── shared/              # Shared TypeScript contracts, redaction, state helpers
+│   ├── shared/              # Shared TypeScript contracts, redaction, and state helpers
 │   ├── worker/              # Node.js trusted-worker: Orca CLI bridge, DemandAggregator, SafeActionGate, GitVerifier
-│   └── ui/                  # React 18 UI: 8-bit Quest Log, SwimlaneGraph, InspectorDrawer, PixelSelect, i18n
-├── bin/team-ctl.mjs         # Zero-dependency local CLI for recording discussions, consensus & ledgers
+│   └── ui/                  # React 18 UI: Mission Dashboard, Squad Config, SwimlaneGraph, InspectorDrawer, i18n
+├── bin/team-ctl.mjs         # Zero-dependency local CLI for recording discussions, consensus, ledgers & delivery
 ├── test/                    # 500+ Node test runner unit & integration tests
-├── docs/images/             # Sanitized mock feature screenshots
+├── docs/images/             # Sanitized Light-mode mock screenshots (en/ and zh/)
 └── build.mjs                # esbuild bundler for worker + UI + layout worker
 ```
 
-### Development Commands
-
 ```bash
-npm install                  # Install dev dependencies
-npm run types                # Generate local Orca plugin TypeScript definitions
-npm run typecheck            # Run strict TypeScript typecheck
-npm test                     # Run all unit & integration tests
-npm run build                # Build plugin/dist/ (worker + UI bundles)
-orca plugin validate plugin  # Validate plugin manifest & capabilities
-orca plugin check plugin     # Statically check panels & custom editors
-orca plugin dev watch ./plugin # Live-reload plugin during development
+npm install                    # Install dependencies
+npm run types                  # Generate local Orca plugin TypeScript typings (.orca/types/)
+npm run typecheck              # Strict TypeScript check
+npm test                       # Run all unit & integration tests
+npm run build                  # Build plugin/dist/
+orca plugin validate plugin    # Validate manifest & capabilities
+orca plugin check plugin       # Check panels & custom editors
+orca plugin dev watch ./plugin # Watch & auto-reload during development
 ```
 
 ---
 
-## Credits & Acknowledgments
+## Credits, Upstream Acknowledgments & License
 
-OrcaWorld stands on the shoulders of awesome open-source projects:
+OrcaWorld builds upon and draws inspiration from the open-source community:
 
 - **[sokpisethnhoeun/agent-flow](https://github.com/sokpisethnhoeun/agent-flow)** (MIT License) — Foundation for the Orca plugin v2 build toolchain, worker/panel RPC bridge, workflow canvas, and test harness.
-- **[TheOrcDev/8bitcn-ui](https://github.com/TheOrcDev/8bitcn-ui)** (MIT License) — Inspiration for OrcaWorld's 8-bit retro pixel aesthetic, RPG dialogue boxes, and HUD components.
-- **Open-Source Ecosystem** — Powered by [React](https://react.dev/), [esbuild](https://esbuild.github.io/), [@xyflow/react](https://reactflow.dev/), [@dagrejs/dagre](https://github.com/dagrejs/dagre), [Radix UI](https://www.radix-ui.com/), [@assistant-ui/react](https://www.assistant-ui.com/), [TypeScript](https://www.typescriptlang.org/), and the **Orca** plugin ecosystem.
+- **[TheOrcDev/8bitcn-ui](https://github.com/TheOrcDev/8bitcn-ui)** (MIT License) — Inspiration for the retro pixel UI language, HUD, and dialogue styling.
+- **Open-Source Libraries & Ecosystem** — Built with [React](https://react.dev/), [esbuild](https://esbuild.github.io/), [@xyflow/react](https://reactflow.dev/), [@dagrejs/dagre](https://github.com/dagrejs/dagre), [Radix UI](https://www.radix-ui.com/), [@assistant-ui/react](https://www.assistant-ui.com/), [TypeScript](https://www.typescriptlang.org/), and the **Orca** plugin ecosystem.
 
 Full upstream license texts and copyright notices are preserved in [`LICENSE`](./LICENSE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
 > **Non-Affiliation Disclaimer**: OrcaWorld is an independent community open-source project and is not officially affiliated with, sponsored by, or endorsed by Orca, `8bitcn-ui`, or `agent-flow`.
 
----
-
-## License
-
-MIT — see [`LICENSE`](./LICENSE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
+MIT License — see [`LICENSE`](./LICENSE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
