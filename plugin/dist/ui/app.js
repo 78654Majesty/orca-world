@@ -9255,9 +9255,10 @@ function InspectorDrawer({
   }, []);
   const { brief, discussions, consensus, workLedger, delivery, gitSummary } = demand;
   const isWorkspaceSession = brief.source === "orca-workspace";
+  const isDirectBotChat = brief.source === "orca-bot" && typeof brief.itemNumber !== "number" && !brief.itemUid;
   const hasUnresolvedNeedsYou = brief.status === "needs_you" || Boolean(brief.question) && brief.status !== "delivered";
-  const showWorkspaceNeedsNotice = isWorkspaceSession && hasUnresolvedNeedsYou;
-  const showItemNeedsForm = !isWorkspaceSession && hasUnresolvedNeedsYou;
+  const showWorkspaceNeedsNotice = (isWorkspaceSession || isDirectBotChat) && hasUnresolvedNeedsYou;
+  const showItemNeedsForm = !isWorkspaceSession && !isDirectBotChat && hasUnresolvedNeedsYou;
   const hasWorkProgress = brief.status === "developing" || brief.status === "testing" || brief.status === "delivered" || workLedger.length > 0 || Boolean(delivery) || Boolean(gitSummary);
   const hasWorkspaceLink = Boolean(
     brief.worktreeId || brief.workspacePath || delivery?.worktreeId || delivery?.repoPath || gitSummary?.repoPath

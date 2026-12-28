@@ -99,6 +99,7 @@ interface OrcaBotItemRaw {
   version?: number
   owner?: { botId?: string; name?: string }
   assignee?: { kind?: string; botId?: string; name?: string }
+  chat?: { id?: string; kind?: string; title?: string } | null
   question?: OrcaAskEnvelopeRaw | null
   links?: {
     kind?: string
@@ -154,8 +155,27 @@ interface OrcaWorktreeAgentRaw {
   updatedAt?: number
 }
 
+interface OrcaBotChatRaw {
+  id?: string
+  title?: string
+  lastActivityAt?: number
+  lastAsked?: string | null
+  lastSaid?: string | null
+  lastTurn?: {
+    state?: string
+    at?: number
+    outcome?: string
+  } | null
+  home?: boolean
+  homeOf?: string | null
+  self?: boolean
+  closed?: boolean
+  _botName?: string
+}
+
 interface OrcaWorktreePsRaw {
   workspaceKind?: string
+  bot?: string
   botHome?: boolean
   worktreeId?: string
   repo?: string
@@ -822,13 +842,14 @@ export class DemandAggregator {
     teams: TeamDefinition[]
   ): Promise<{
     items: OrcaBotItemRaw[]
+    botChats: OrcaBotChatRaw[]
     works: OrcaBotWorkRaw[]
     workers: LiveWorkerSummary[]
     inbox: OrcaInboxMsgRaw[]
     worktrees: OrcaWorktreePsRaw[]
   }> {
     if (!this.cliPath) {
-      return { items: [], works: [], workers: [], inbox: [], worktrees: [] }
+      return { items: [], botChats: [], works: [], workers: [], inbox: [], worktrees: [] }
     }
 
     // Always enumerate ALL bots on this host via `orca bot list --json`, merged with configured & file-demand bots
@@ -874,6 +895,7 @@ export class DemandAggregator {
     for (const p of nextTrustedPaths) this.trustedWorkspacePaths.add(p)
 
     const items: OrcaBotItemRaw[] = []
+    const botChats: OrcaBotChatRaw[] = []
     const works: OrcaBotWorkRaw[] = []
     const botWorkRows: { botName: string; row: OrcaBotWorkRaw }[] = []
     const orchWorkerRows: OrcaWorkerRaw[] = []
@@ -890,6 +912,18 @@ export class DemandAggregator {
           for (const row of rows) {
             if (row && typeof row.number === 'number') {
               items.push({ ...row, _botName: botName })
+            }
+          }
+        })
+      )
+      tasks.push(
+        this.run(this.cliPath, ['bot', 'chats', '--bot', botName, '--json'], { timeoutMs: 5000 }).then((res) => {
+          if (res.exitCode !== 0) return
+          const parsed = parseJsonOutput<{ result?: { chats?: OrcaBotChatRaw[] }; chats?: OrcaBotChatRaw[] }>(res.stdout)
+          const rows = parsed?.result?.chats ?? parsed?.chats ?? []
+          for (const row of rows) {
+            if (row?.id?.trim()) {
+              botChats.push({ ...row, _botName: botName })
             }
           }
         })
@@ -990,13 +1024,14 @@ export class DemandAggregator {
     }
 
     const workers = [...workerByDispatch.values()].sort((a, b) => a.dispatchId.localeCompare(b.dispatchId))
-    return { items, works, workers, inbox, worktrees }
+    return { items, botChats, works, workers, inbox, worktrees }
   }
 
   private mergeDemands(
     fileDemands: DemandSnapshot[],
     native: {
       items: OrcaBotItemRaw[]
+      botChats: OrcaBotChatRaw[]
       works: OrcaBotWorkRaw[]
       workers: LiveWorkerSummary[]
       inbox: OrcaInboxMsgRaw[]
@@ -1040,6 +1075,7 @@ export class DemandAggregator {
     }
 
     const seenNativeKeys = new Set<string>()
+    const itemChatLatest = new Map<string, { hasActive: boolean; maxUpdatedAt: number }>()
     for (const item of native.items) {
       if (typeof item.number !== 'number') continue
       const botName = item.owner?.name || item.assignee?.name || item._botName || ''
@@ -1070,6 +1106,15 @@ export class DemandAggregator {
 
       const question = item._resolvedQuestion ?? normalizeQuestion(item.question)
       const mappedStatus = mapOrcaItemStatus(item.status, Boolean(question))
+      if (botName && item.chat?.id?.trim()) {
+        const chatKey = `${botName.trim().toLowerCase()}::${item.chat.id.trim()}`
+        const itemTs = item.updatedAt ?? item.createdAt ?? 0
+        const prev = itemChatLatest.get(chatKey)
+        itemChatLatest.set(chatKey, {
+          hasActive: Boolean(prev?.hasActive) || mappedStatus !== 'delivered',
+          maxUpdatedAt: Math.max(prev?.maxUpdatedAt ?? 0, itemTs)
+        })
+      }
       const inferredRepo = inferRepoForBotItem(item, linkedDispatches, workByDispatch, native.works, nonBotWorktrees, knownRepos)
 
       if (matched) {
@@ -1216,6 +1261,41 @@ export class DemandAggregator {
         byId.set(syntheticId, synth)
         byBotItemKey.set(itemKey, synth)
         for (const disp of linkedDispatches) byDispatchId.set(disp, synth)
+      }
+    }
+
+    // Ingest direct Orca Bot chats (`orca bot chats`) enriched with live botHome agent state.
+    const botHomeByName = new Map<string, OrcaWorktreePsRaw>()
+    for (const w of native.worktrees) {
+      if (!(w.botHome || w.repo === 'Bots') || w.isArchived) continue
+      const key = (w.bot || w.displayName || '').trim().toLowerCase()
+      if (key && !botHomeByName.has(key)) botHomeByName.set(key, w)
+    }
+
+    const seenBotChats = new Set<string>()
+    for (const chat of native.botChats) {
+      if (chat.closed || !chat.id?.trim()) continue
+      const botName = (chat._botName || '').trim()
+      if (!botName) continue
+      const chatDedupKey = `${botName.toLowerCase()}::${chat.id.trim()}`
+      if (seenBotChats.has(chatDedupKey)) continue
+      seenBotChats.add(chatDedupKey)
+
+      const botWs = botHomeByName.get(botName.toLowerCase())
+      const liveAgent = (botWs?.agents ?? []).find((a) => a.orcaSessionId === chat.id)
+      const chatDemand = buildBotChatDemand(chat, botName, botWs, liveAgent, teams)
+      if (!chatDemand) continue
+
+      const linkedItemInfo = itemChatLatest.get(chatDedupKey)
+      if (linkedItemInfo) {
+        const isLiveActive = chatDemand.brief.status !== 'delivered'
+        // Skip only when an active Bot Item is currently being driven by this chat, or a non-home chat has no newer activity.
+        if (linkedItemInfo.hasActive && chatDemand.brief.updatedAt <= linkedItemInfo.maxUpdatedAt + 60_000) continue
+        if (!chat.home && !isLiveActive && chatDemand.brief.updatedAt <= linkedItemInfo.maxUpdatedAt) continue
+      }
+
+      if (!byId.has(chatDemand.brief.id)) {
+        byId.set(chatDemand.brief.id, chatDemand)
       }
     }
 
@@ -1740,6 +1820,105 @@ function inferRepoForBotItem(
     }
   }
   return null
+}
+
+function buildBotChatDemand(
+  chat: OrcaBotChatRaw,
+  botName: string,
+  botWs: OrcaWorktreePsRaw | undefined,
+  liveAgent: OrcaWorktreeAgentRaw | undefined,
+  teams: TeamDefinition[]
+): DemandSnapshot | null {
+  const lastAsked = (chat.lastAsked || liveAgent?.prompt || '').trim()
+  const lastSaid = (chat.lastSaid || liveAgent?.lastAssistantMessage || '').trim()
+  if (!lastAsked && !lastSaid) return null
+
+  const liveState = (liveAgent?.state || '').toLowerCase().replace(/_/g, '-')
+  const turnState = (chat.lastTurn?.state || '').toLowerCase().replace(/_/g, '-')
+  const status: DemandStatus =
+    liveState === 'working' || turnState === 'running' || turnState === 'working'
+      ? 'developing'
+      : liveState === 'blocked' || liveState === 'waiting'
+        ? 'needs_you'
+        : 'delivered'
+
+  const updatedAt = Math.max(
+    chat.lastActivityAt ?? 0,
+    chat.lastTurn?.at ?? 0,
+    liveAgent?.updatedAt ?? 0,
+    liveAgent?.stateStartedAt ?? 0
+  )
+  const createdAt = liveAgent?.stateStartedAt ?? updatedAt
+  const idHash = createHash('sha1').update(`${botName.toLowerCase()}::${chat.id}`).digest('hex').slice(0, 10)
+  const id = `chat-${idHash}`
+
+  const rawTitle = (chat.title || '').trim()
+  const isGenericHome = chat.home || !rawTitle || rawTitle.toLowerCase() === 'home' || rawTitle === botName
+  const title = isGenericHome
+    ? lastAsked
+      ? `${botName} · ${cleanSummaryText(lastAsked, 48)}`
+      : `${botName} · 直接对话`
+    : cleanSummaryText(rawTitle, 72)
+
+  const matchedTeam = findStrictTeamForBot(teams, botName)
+  const teamId = matchedTeam?.id
+  const teamName = matchedTeam?.name ?? botName
+  const rawAgentType = liveAgent?.agentType?.trim() || ''
+
+  const discussions: DiscussionEntry[] = []
+  if (lastAsked) {
+    discussions.push({
+      id: `${id}-asked`,
+      ts: createdAt,
+      role: 'owner',
+      author: '你',
+      phase: 'brief',
+      content: cleanSummaryText(lastAsked, 400)
+    })
+  }
+  if (lastSaid) {
+    discussions.push({
+      id: `${id}-said`,
+      ts: updatedAt,
+      role: botName,
+      author: botName,
+      phase: status === 'delivered' ? 'decision' : 'discuss',
+      content: cleanSummaryText(lastSaid, 600)
+    })
+  }
+
+  const latestSummary = cleanSummaryText(lastSaid || lastAsked || title, 160)
+
+  return {
+    brief: {
+      id,
+      title,
+      leadBot: botName,
+      ...(teamId ? { teamId } : {}),
+      teamName,
+      status,
+      round: 1,
+      ...(latestSummary ? { latestSummary } : {}),
+      ...(botWs?.worktreeId ? { worktreeId: botWs.worktreeId } : {}),
+      ...(rawAgentType ? { agentType: rawAgentType } : {}),
+      source: 'orca-bot',
+      createdAt,
+      updatedAt
+    },
+    discussions,
+    consensus: null,
+    workLedger: [
+      {
+        id: `${id}-chat`,
+        ts: updatedAt,
+        role: botName,
+        step: humanizeStateLabel(liveAgent?.state || (status === 'delivered' ? 'done' : 'working')),
+        summary: cleanSummaryText(lastSaid || lastAsked || title, 180)
+      }
+    ],
+    delivery: null,
+    gitSummary: null
+  }
 }
 
 function buildWorkspaceDemand(ws: OrcaWorktreePsRaw): DemandSnapshot {

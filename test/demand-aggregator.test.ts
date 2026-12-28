@@ -1057,4 +1057,247 @@ describe('DemandAggregator', () => {
       agg.stop()
     })
   })
+
+  it('ingests direct Orca Bot chats via `orca bot chats`, enriches live botHome state, and dedups against active linked items', async () => {
+    await withTempDir(async (dir) => {
+      const home = join(dir, 'orca-team')
+      await mkdir(join(home, 'demands'), { recursive: true })
+      const configMgr = new TeamConfigMgr({ teamHome: home })
+
+      const gitCalls: string[] = []
+      const fakeGit = makeFakeGitVerifier((d) => gitCalls.push(d.repoPath))
+
+      const fakeExec: ExecRunner = async (_file, args) => {
+        if (args[0] === 'bot' && args[1] === 'list') {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout: JSON.stringify({
+              ok: true,
+              result: { bots: [{ id: 'b-stock', name: 'Quant Trader' }, { id: 'b-cto', name: 'Captain CTO' }] }
+            })
+          }
+        }
+        if (args[0] === 'bot' && args[1] === 'item' && args[2] === 'list') {
+          const botName = args[args.indexOf('--bot') + 1]
+          if (botName === 'Quant Trader') {
+            return {
+              exitCode: 0,
+              stderr: '',
+              stdout: JSON.stringify({
+                ok: true,
+                result: {
+                  items: [
+                    {
+                      uid: 'uid-q-11',
+                      number: 11,
+                      title: 'Historical done item from Home chat',
+                      status: 'done',
+                      version: 4,
+                      owner: { name: 'Quant Trader' },
+                      chat: { id: 'chat-home-q', kind: 'home', title: 'Home' },
+                      createdAt: 1000,
+                      updatedAt: 2000
+                    }
+                  ]
+                }
+              })
+            }
+          }
+          if (botName === 'Captain CTO') {
+            return {
+              exitCode: 0,
+              stderr: '',
+              stdout: JSON.stringify({
+                ok: true,
+                result: {
+                  items: [
+                    {
+                      uid: 'uid-cto-12',
+                      number: 12,
+                      title: 'Active CTO task',
+                      status: 'in_progress',
+                      version: 2,
+                      owner: { name: 'Captain CTO' },
+                      chat: { id: 'chat-home-cto', kind: 'home', title: 'Home' },
+                      createdAt: 5000,
+                      updatedAt: 9000
+                    }
+                  ]
+                }
+              })
+            }
+          }
+        }
+        if (args[0] === 'bot' && args[1] === 'chats') {
+          const botName = args[args.indexOf('--bot') + 1]
+          if (botName === 'Quant Trader') {
+            return {
+              exitCode: 0,
+              stderr: '',
+              stdout: JSON.stringify({
+                ok: true,
+                result: {
+                  bot: 'Quant Trader',
+                  chats: [
+                    {
+                      id: 'chat-home-q',
+                      title: 'Home',
+                      lastActivityAt: 10_000,
+                      lastAsked: 'Check broker QMT threshold',
+                      lastSaid: 'Verified QMT support and threshold details.',
+                      lastTurn: { state: 'settled', at: 10_000, outcome: 'success' },
+                      home: true,
+                      closed: false
+                    },
+                    {
+                      id: 'chat-topic-q',
+                      title: 'Swing Strategy Upgrade',
+                      lastActivityAt: 8_000,
+                      lastAsked: 'Review pullback plan',
+                      lastSaid: 'Updated stop-loss and sizing rules.',
+                      lastTurn: { state: 'running', at: 8_000 },
+                      home: false,
+                      closed: false
+                    },
+                    {
+                      id: 'chat-closed-q',
+                      title: 'Closed Chat',
+                      lastActivityAt: 7_000,
+                      lastAsked: 'Old',
+                      lastSaid: 'Done',
+                      home: false,
+                      closed: true
+                    },
+                    {
+                      id: 'chat-empty-q',
+                      title: 'Empty Chat',
+                      lastActivityAt: 6_000,
+                      lastAsked: '',
+                      lastSaid: '',
+                      home: false,
+                      closed: false
+                    }
+                  ]
+                }
+              })
+            }
+          }
+          if (botName === 'Captain CTO') {
+            return {
+              exitCode: 0,
+              stderr: '',
+              stdout: JSON.stringify({
+                ok: true,
+                result: {
+                  bot: 'Captain CTO',
+                  chats: [
+                    {
+                      id: 'chat-home-cto',
+                      title: 'Home',
+                      lastActivityAt: 9_005,
+                      lastAsked: 'Continue active task',
+                      lastSaid: 'Working on task #12',
+                      lastTurn: { state: 'settled', at: 9_005 },
+                      home: true,
+                      closed: false
+                    }
+                  ]
+                }
+              })
+            }
+          }
+        }
+        if (args[0] === 'worktree' && args[1] === 'ps') {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout: JSON.stringify({
+              ok: true,
+              result: {
+                worktrees: [
+                  {
+                    workspaceKind: 'folder-workspace',
+                    bot: 'Quant Trader',
+                    botHome: true,
+                    worktreeId: 'folder:bot-quant',
+                    repo: 'Bots',
+                    displayName: 'Quant Trader',
+                    path: '/Users/test/.orca/bots/quant',
+                    status: 'working',
+                    lastActivityAt: 10_000,
+                    agents: [
+                      {
+                        orcaSessionId: 'chat-home-q',
+                        state: 'done',
+                        agentType: 'antigravity',
+                        prompt: 'Check broker QMT threshold',
+                        lastAssistantMessage: 'Verified QMT support and threshold details.',
+                        stateStartedAt: 9_900,
+                        updatedAt: 10_000
+                      },
+                      {
+                        orcaSessionId: 'chat-topic-q',
+                        state: 'working',
+                        agentType: 'antigravity',
+                        prompt: 'Review pullback plan',
+                        lastAssistantMessage: 'Updated stop-loss and sizing rules.',
+                        stateStartedAt: 7_900,
+                        updatedAt: 8_000
+                      }
+                    ]
+                  }
+                ]
+              }
+            })
+          }
+        }
+        return { exitCode: 0, stderr: '', stdout: JSON.stringify({ ok: true, result: { items: [], workers: [], messages: [] } }) }
+      }
+
+      const agg = new DemandAggregator({
+        teamHome: home,
+        configMgr,
+        gitVerifier: fakeGit,
+        cliPath: '/usr/local/bin/orca',
+        exec: fakeExec,
+        watchFactory: () => new FakeWatcher() as unknown as FSWatcher
+      })
+
+      const snap = await agg.refresh({ broadcastIfChanged: false })
+
+      // Expected 4 demands: active CTO item #12, active Quant topic chat, delivered Quant home chat, historical Quant item #11
+      // (closed chat, empty chat, and CTO home chat driving active item #12 are skipped)
+      assert.equal(snap.demands.length, 4)
+
+      const homeChat = snap.demands.find((d) => d.brief.title === 'Quant Trader · Check broker QMT threshold')
+      assert.ok(homeChat, 'direct Bot Home chat newer than historical done item must be ingested')
+      assert.equal(homeChat.brief.source, 'orca-bot')
+      assert.equal(homeChat.brief.leadBot, 'Quant Trader')
+      assert.equal(homeChat.brief.teamName, 'Quant Trader')
+      assert.equal(homeChat.brief.status, 'delivered')
+      assert.equal(homeChat.brief.worktreeId, 'folder:bot-quant')
+      assert.equal(homeChat.delivery, null)
+      assert.equal(homeChat.discussions.length, 2)
+      assert.equal(homeChat.discussions[0].author, '你')
+      assert.equal(homeChat.discussions[1].author, 'Quant Trader')
+
+      const topicChat = snap.demands.find((d) => d.brief.title === 'Swing Strategy Upgrade')
+      assert.ok(topicChat, 'non-home direct Bot chat must be ingested')
+      assert.equal(topicChat.brief.status, 'developing', 'live working botHome agent must elevate chat status to developing')
+
+      assert.equal(
+        snap.demands.some((d) => d.brief.title.includes('Continue active task')),
+        false,
+        'chat currently driving an active Bot Item must be deduplicated'
+      )
+      assert.equal(gitCalls.length, 0, 'bot direct chats must never invoke gitVerifier on ~/.orca/bots')
+
+      const detail = await agg.getDetail(homeChat.brief.id)
+      assert.equal(detail.detailLoaded, true)
+      assert.equal(detail.demand.discussions.length, 2)
+
+      agg.stop()
+    })
+  })
 })
