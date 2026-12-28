@@ -120,7 +120,7 @@ flowchart LR
 3. 执行 `orca plugin validate plugin --json` 和 `orca plugin check plugin --json` 验证插件合法性。
 4. 执行 `orca plugin dev load ./plugin --json`（或 `orca plugin install ./plugin --json`）将插件加载到 Orca。
    - 如果 Orca 返回 `approval_required` 并给出 `--approve <fingerprint>` 命令，请先暂停并向我展示权限清单与完整命令，经我确认后再带 `--approve` 执行。
-5. 执行 `orca plugin dev reload --json` 确认 `local.orca-world` 运行正常，最后执行 `orca plugin open local.orca-world --panel workbench` 打开插件面板。
+5. 执行 `orca plugin dev reload --json` 确认 `local.orcaworld` 运行正常，最后执行 `orca plugin open local.orcaworld --panel workbench` 打开插件面板。
 ```
 
 ### 方式二：手动安装
@@ -144,7 +144,7 @@ orca plugin dev load ./plugin
 
 > **权限审批说明**：OrcaWorld 运行本地 Node.js 后端 Worker（`trusted-worker`），按最小权限声明了 `workspace:read`、`workspace:write`、`agent:read`、`storage:own`、`settings:own`、`notifications:show` 能力。首次加载时 Orca 会返回 `approval_required` 并给出精确的 `--approve <fingerprint>` 确认命令，核对权限后带该参数重跑即可启用。
 >
-> 加载完成后运行 `orca plugin open local.orca-world --panel workbench` 打开右侧栏面板；本地修改代码后运行 `npm run build && orca plugin dev reload` 热重载。
+> 加载完成后运行 `orca plugin open local.orcaworld --panel workbench` 打开右侧栏面板；本地修改代码后运行 `npm run build && orca plugin dev reload` 热重载。
 
 ### 3 分钟上手流程
 

@@ -1,12 +1,44 @@
 {
   "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
-  "id": "orca-world",
+  "id": "orcaworld",
   "name": "OrcaWorld",
   "version": "0.1.0",
   "description": "OrcaWorld (Orca世界) — 8-bit retro pixel AI Agent World & Multi-Team Orchestration Workbench plugin for Orca.",
+  "author": {
+    "name": "78654Majesty",
+    "url": "https://github.com/78654Majesty"
+  },
+  "repository": "https://github.com/78654Majesty/orca-world",
+  "homepage": "https://github.com/78654Majesty/orca-world",
   "license": "MIT",
   "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "OrcaWorld mission dashboard showing squad demands, standalone bot tasks, and workspace sessions"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshots/dashboard.png",
+      "alt": "OrcaWorld Mission Dashboard with 4-cell status HUD and grouped ownership tree",
+      "caption": "Mission Dashboard aggregating squads, bots, and workspace sessions"
+    },
+    {
+      "path": "assets/screenshots/squad-config.png",
+      "alt": "Squad Configuration view for binding lead bots, roles, and target repositories",
+      "caption": "Dynamic Squad Configuration with lead bot and role repo binding"
+    },
+    {
+      "path": "assets/screenshots/swimlane-chat.png",
+      "alt": "4-column Swimlane topology graph paired with multi-role consensus chat drawer",
+      "caption": "4-Column Swimlane graph with multi-role consensus chat"
+    },
+    {
+      "path": "assets/screenshots/decision-gate.png",
+      "alt": "Human Decision Gate panel for approving options or sending rework feedback",
+      "caption": "One-click Decision Gate with optimistic locking and rework loop"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.259"
   },
@@ -44,15 +76,15 @@
     ],
     "commands": [
       {
-        "id": "orca-world.open",
+        "id": "orcaworld.open",
         "title": "OrcaWorld: Open panel"
       },
       {
-        "id": "orca-world.openCanvas",
+        "id": "orcaworld.openCanvas",
         "title": "OrcaWorld: Open canvas"
       },
       {
-        "id": "orca-world.refresh",
+        "id": "orcaworld.refresh",
         "title": "OrcaWorld: Refresh"
       }
     ],
@@ -62,7 +94,7 @@
         "text": "OrcaWorld",
         "icon": "bot",
         "tooltip": "OrcaWorld (Orca世界)",
-        "command": "orca-world.open"
+        "command": "orcaworld.open"
       }
     ],
     "events": [

@@ -120,7 +120,7 @@ Please install the OrcaWorld (orca-world) plugin into my local Orca instance:
 3. Validate the plugin with `orca plugin validate plugin --json` and `orca plugin check plugin --json`.
 4. Load the plugin folder into Orca using `orca plugin dev load ./plugin --json` (or `orca plugin install ./plugin --json`).
    - If Orca returns `approval_required` with an `--approve <fingerprint>` command, pause and show me the exact capabilities and command so I can confirm before running it with `--approve`.
-5. Run `orca plugin dev reload --json` and confirm `local.orca-world` is running, then open the panel with `orca plugin open local.orca-world --panel workbench`.
+5. Run `orca plugin dev reload --json` and confirm `local.orcaworld` is running, then open the panel with `orca plugin open local.orcaworld --panel workbench`.
 ```
 
 ### Method 2: Manual Installation
@@ -144,7 +144,7 @@ orca plugin dev load ./plugin
 
 > **Capability Approval**: Because OrcaWorld runs a local Node worker (`trusted-worker`) with least-privilege permissions (`workspace:read`, `workspace:write`, `agent:read`, `storage:own`, `settings:own`, `notifications:show`), Orca will print an `approval_required` prompt with an exact `--approve <fingerprint>` command on first load. Review the permissions and re-run with `--approve <fingerprint>`.
 >
-> To open the panel after loading, run `orca plugin open local.orca-world --panel workbench`. After local code edits, run `npm run build && orca plugin dev reload`.
+> To open the panel after loading, run `orca plugin open local.orcaworld --panel workbench`. After local code edits, run `npm run build && orca plugin dev reload`.
 
 ### First 3-Minute Quickstart
 

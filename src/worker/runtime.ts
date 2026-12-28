@@ -148,7 +148,7 @@ export class AgentFlowRuntime {
       starPrompt: new StarPromptStore(stateDir()),
       // The plugin folder is one level above dist/worker.mjs.
       updates: new UpdateChecker(fileURLToPath(new URL('..', import.meta.url)), () => this.settings.checkUpdates),
-      pluginKey: installedKey(fileURLToPath(new URL('..', import.meta.url))) ?? 'local.orca-world',
+      pluginKey: installedKey(fileURLToPath(new URL('..', import.meta.url))) ?? 'local.orcaworld',
       setDashboardControls: async (enabled) => {
         await this.orca.settings.set('dashboardControls', enabled)
         this.settings = await this.readSettings()
@@ -200,10 +200,10 @@ export class AgentFlowRuntime {
       })
     )
     this.disposers.push(this.orca.settings.onDidChange(() => void this.onSettingsChanged()).dispose)
-    this.disposers.push(this.orca.commands.register('orca-world.open', () => this.showPanel()).dispose)
-    this.disposers.push(this.orca.commands.register('orca-world.openCanvas', () => this.openCanvas()).dispose)
+    this.disposers.push(this.orca.commands.register('orcaworld.open', () => this.showPanel()).dispose)
+    this.disposers.push(this.orca.commands.register('orcaworld.openCanvas', () => this.openCanvas()).dispose)
     this.disposers.push(
-      this.orca.commands.register('orca-world.refresh', async () => {
+      this.orca.commands.register('orcaworld.refresh', async () => {
         this.kick()
         await this.team.aggregator.refresh({ broadcastIfChanged: true })
         return 'OrcaWorld refreshed.'
@@ -372,7 +372,7 @@ export class AgentFlowRuntime {
     const list = await this.ctx.cli.run<{ plugins?: { key?: string; id?: string }[] } | { key?: string; id?: string }[]>(['plugin', 'list'], { timeoutMs: 8000 })
     if (!list.ok) return `Could not find the OrcaWorld panel: ${list.message}`
     const rows = Array.isArray(list.result) ? list.result : (list.result.plugins ?? [])
-    const key = rows.find((row) => row.id === 'orca-world' || row.key?.endsWith('.orca-world'))?.key
+    const key = rows.find((row) => row.id === 'orcaworld' || row.key?.endsWith('.orcaworld'))?.key
     if (!key) return 'OrcaWorld is not listed as installed.'
     const opened = await this.ctx.cli.run(['plugin', 'open', key, '--panel', 'workbench'], { timeoutMs: 8000 })
     return opened.ok ? 'OrcaWorld panel opened.' : `Could not open the panel: ${opened.message}`
