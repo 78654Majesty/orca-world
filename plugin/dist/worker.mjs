@@ -4545,14 +4545,37 @@ var SKIP_DIRS = /* @__PURE__ */ new Set(["node_modules", ".git", "target", "dist
 var VALID_SCENARIOS = /* @__PURE__ */ new Set(["software-dev", "stock-trading", "custom"]);
 var VALID_BINDING_MODES = /* @__PURE__ */ new Set(["existing-bot", "virtual-worker"]);
 var VALID_KINDS = /* @__PURE__ */ new Set(["cto", "dev", "qa", "custom"]);
+var BOT_SOUL_SYNC_START = "<!-- orcaworld:squad-start -->";
+var BOT_SOUL_SYNC_END = "<!-- orcaworld:squad-end -->";
+function resolveBotsRoot(override) {
+  const raw = override?.trim() || process.env.ORCA_BOTS_HOME?.trim();
+  return resolve3(raw || join12(homedir7(), ".orca", "bots"));
+}
+function collectTeamBoundRepos(team) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const role of team.roles) {
+    for (const r of role.repos) {
+      const key = (r.repoPath || r.repoName).trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(r);
+    }
+  }
+  return out;
+}
+function resolveEffectiveRoleRepos(team, role) {
+  if (role.repos.length > 0) return { repos: role.repos, inherited: false };
+  const squadRepos = collectTeamBoundRepos(team);
+  return { repos: squadRepos, inherited: squadRepos.length > 0 };
+}
 function resolveTeamHome(override) {
   const raw = override?.trim() || process.env.ORCA_TEAM_HOME?.trim();
   return resolve3(raw || join12(homedir7(), ".orca-team"));
 }
-async function writeJsonAtomic(filePath, data) {
+async function writeTextAtomic(filePath, content) {
   await mkdir5(dirname2(filePath), { recursive: true });
   const tmpPath = `${filePath}.${process.pid}.${randomBytes2(6).toString("hex")}.tmp`;
-  const content = JSON.stringify(data, null, 2) + "\n";
   try {
     await writeFile5(tmpPath, content, "utf8");
     await rename3(tmpPath, filePath);
@@ -4560,6 +4583,9 @@ async function writeJsonAtomic(filePath, data) {
     await unlink(tmpPath).catch(() => void 0);
     throw error;
   }
+}
+async function writeJsonAtomic(filePath, data) {
+  await writeTextAtomic(filePath, JSON.stringify(data, null, 2) + "\n");
 }
 async function hasGitMarker(dirPath) {
   try {
@@ -4642,11 +4668,13 @@ async function scanWorkspacePath(workspacePath, workspaceName) {
 }
 var TeamConfigMgr = class {
   homeOverride;
+  botsRootOverride;
   cliPath;
   run;
   log;
   constructor(options = {}) {
     this.homeOverride = options.teamHome;
+    this.botsRootOverride = options.botsRoot;
     this.cliPath = options.cliPath ?? null;
     const limiter = options.limiter ?? new ExecLimiter(2, 5e3);
     this.run = options.exec ?? ((file, args, opts) => limiter.exec(file, args, opts));
@@ -4678,10 +4706,21 @@ var TeamConfigMgr = class {
       return { config: createStarterWorkspaceConfig(), exists: false, teamHome };
     }
   }
-  async saveConfig(input) {
+  async saveConfig(input, options = {}) {
     const normalized = validateAndNormalizeWorkspaceConfig(input);
     await writeJsonAtomic(this.getConfigPath(), normalized);
-    return { config: normalized, savedAt: Date.now() };
+    let botSync;
+    if (options.syncToBots) {
+      const effectiveBotsRoot = this.botsRootOverride ?? (this.homeOverride ? void 0 : resolveBotsRoot());
+      if (effectiveBotsRoot) {
+        botSync = await syncSquadsToBotSouls(normalized, {
+          botsRoot: effectiveBotsRoot,
+          teamHome: this.getTeamHome(),
+          log: this.log
+        });
+      }
+    }
+    return { config: normalized, savedAt: Date.now(), ...botSync ? { botSync } : {} };
   }
   async scanRepos(options = {}) {
     const candidates = /* @__PURE__ */ new Map();
@@ -4886,6 +4925,153 @@ function normalizeBoundRepos(reposRaw) {
       ...testCmd ? { testCmd } : {}
     };
   }).filter((repo) => repo !== null);
+}
+async function discoverLocalBotHomes(botsRoot) {
+  const byName = /* @__PURE__ */ new Map();
+  let entries;
+  try {
+    entries = await readdir6(botsRoot, { withFileTypes: true });
+  } catch {
+    return byName;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+    const dir = join12(botsRoot, entry.name);
+    try {
+      const raw = await readFile9(join12(dir, "bot.json"), "utf8");
+      const parsed = JSON.parse(raw);
+      const name = typeof parsed?.name === "string" ? parsed.name.trim() : "";
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!byName.has(key)) {
+        byName.set(key, { name, dir, soulPath: join12(dir, "SOUL.md") });
+      }
+    } catch {
+    }
+  }
+  return byName;
+}
+function renderBotSoulManagedBlock(botName, assignments, teamHome) {
+  const lines = [
+    BOT_SOUL_SYNC_START,
+    "## OrcaWorld Squad Roster (Auto-Synced)",
+    "",
+    `> \u4EE5\u4E0B\u5C0F\u961F\u7F16\u7EC4\u7531 OrcaWorld \u4ECE \`${join12(teamHome, "team.json")}\` \u81EA\u52A8\u540C\u6B65\u3002\u76F4\u63A5\u79C1\u804A\u6216\u6536\u5230\u9700\u6C42\u65F6\uFF0C\u8BF7\u4EE5\u6B64\u4F5C\u4E3A\u4F60\u7684\u56E2\u961F\u7F16\u7EC4\u4E0E\u9879\u76EE\u804C\u8D23\u4F9D\u636E\uFF1B\u5982\u9700\u67E5\u770B\u6700\u65B0\u8BE6\u60C5\u53EF\u76F4\u63A5\u8BFB\u53D6\u8BE5\u6587\u4EF6\u3002`,
+    ""
+  ];
+  for (const a of assignments) {
+    const { team } = a;
+    const squadRepos = collectTeamBoundRepos(team);
+    const positionLabel = a.position === "lead" ? `\u603B\u63A7 Lead\uFF08${team.leadRole.name}\uFF1A${team.leadRole.responsibility}\uFF09` : `\u6210\u5458\u89D2\u8272\uFF08${a.role?.name ?? "Member"}\uFF1A${a.role?.responsibility ?? ""}\uFF1B\u603B\u63A7 Bot\uFF1A${team.leadRole.botName || "\u672A\u6307\u5B9A"}\uFF09`;
+    lines.push(`### \u5C0F\u961F\uFF1A${team.name}`);
+    lines.push(`- **\u4F60\u7684\u8EAB\u4EFD**\uFF1A${botName} \u2014 ${positionLabel}`);
+    if (team.description) lines.push(`- **\u5C0F\u961F\u8BF4\u660E**\uFF1A${team.description}`);
+    if (squadRepos.length > 0) {
+      lines.push(
+        `- **\u5C0F\u961F\u7ED1\u5B9A\u9879\u76EE/\u4ED3\u5E93**\uFF1A${squadRepos.map((r) => `\`${r.repoName}\` (\`${r.repoPath}\`)`).join("\u3001")}`
+      );
+    } else {
+      lines.push("- **\u5C0F\u961F\u7ED1\u5B9A\u9879\u76EE/\u4ED3\u5E93**\uFF1A\u6682\u672A\u7ED1\u5B9A");
+    }
+    if (team.roles.length > 0) {
+      lines.push("- **\u5C0F\u961F\u89D2\u8272\u5206\u5DE5**\uFF1A");
+      for (const role of [...team.roles].sort((x, y) => x.order - y.order)) {
+        const modeLabel = role.bindingMode === "existing-bot" && role.boundBotName ? `\u72EC\u7ACB Bot\uFF1A\`${role.boundBotName}\`` : "\u865A\u62DF\u89D2\u8272 `virtual-worker`\uFF08\u6309\u9700\u6D3E\u53D1 Worker \u6216\u7531\u603B\u63A7\u7EDF\u7B79\u6267\u884C\uFF09";
+        const { repos, inherited } = resolveEffectiveRoleRepos(team, role);
+        const repoLabel = repos.length > 0 ? `${repos.map((r) => `\`${r.repoName}\``).join("\u3001")}${inherited ? "\uFF08\u7EE7\u627F\u5C0F\u961F\u4ED3\u5E93\uFF09" : ""}` : "\u672A\u7ED1\u5B9A\u4ED3\u5E93";
+        lines.push(`  - **${role.name}**\uFF08${modeLabel}\uFF09\uFF1A${role.responsibility}\uFF5C\u4ED3\u5E93\uFF1A${repoLabel}`);
+      }
+    }
+    lines.push("");
+  }
+  lines.push("### \u5C0F\u961F\u534F\u4F5C\u7EA6\u5B9A");
+  lines.push("- `virtual-worker` \u89D2\u8272\u662F\u8F7B\u91CF\u6309\u9700\u5206\u5DE5\uFF08\u4E0D\u4F1A\u51FA\u73B0\u5728 `orca bot list` \u7684\u5E38\u9A7B\u5217\u8868\u91CC\uFF09\uFF1B\u9700\u8981\u5E76\u884C\u843D\u5730\u65F6\u7531\u603B\u63A7\u6309\u9700\u901A\u8FC7 `orca orchestration worker-start` \u6D3E\u53D1 Worker\uFF0C\u6216\u5728\u65B9\u6848\u9636\u6BB5\u6309\u89D2\u8272\u89C6\u89D2\u9010\u4E00\u8BC4\u5BA1\u3002");
+  lines.push("- \u89D2\u8272\u672A\u5355\u72EC\u52FE\u9009\u4ED3\u5E93\u65F6\uFF0C\u9ED8\u8BA4\u7EE7\u627F\u6240\u5C5E\u5C0F\u961F\u5DF2\u7ED1\u5B9A\u7684\u5168\u90E8\u9879\u76EE\u4ED3\u5E93\u3002");
+  lines.push("- \u65E0\u8BBA\u662F\u76F4\u63A5\u79C1\u804A\u8FD8\u662F\u901A\u8FC7 OrcaWorld \u53D1\u8D77\u9700\u6C42\uFF0C\u9047\u5230\u590D\u6742\u4EA4\u4ED8\u4EFB\u52A1\u65F6\u4F18\u5148\u62C6\u89E3\u5206\u5DE5\u3001\u660E\u786E\u9A8C\u6536\u6807\u51C6\uFF0C\u5E76\u5728\u5173\u952E\u8282\u70B9\u901A\u8FC7 Orca Item / Needs You \u8BF7\u4E3B\u4EBA\u62CD\u677F\u3002");
+  lines.push(BOT_SOUL_SYNC_END);
+  return lines.join("\n");
+}
+function upsertManagedSoulBlock(existing, block) {
+  const startIdx = existing.indexOf(BOT_SOUL_SYNC_START);
+  const endIdx = existing.indexOf(BOT_SOUL_SYNC_END);
+  if (startIdx >= 0 && endIdx > startIdx) {
+    const before = existing.slice(0, startIdx).replace(/\s+$/, "");
+    const after = existing.slice(endIdx + BOT_SOUL_SYNC_END.length).replace(/^\s+/, "");
+    const parts = [before, block, after].filter((p) => p.length > 0);
+    return parts.join("\n\n") + "\n";
+  }
+  const trimmed = existing.replace(/\s+$/, "");
+  return (trimmed ? `${trimmed}
+
+${block}` : block) + "\n";
+}
+function removeManagedSoulBlock(existing) {
+  const startIdx = existing.indexOf(BOT_SOUL_SYNC_START);
+  const endIdx = existing.indexOf(BOT_SOUL_SYNC_END);
+  if (startIdx < 0 || endIdx <= startIdx) return null;
+  const before = existing.slice(0, startIdx).replace(/\s+$/, "");
+  const after = existing.slice(endIdx + BOT_SOUL_SYNC_END.length).replace(/^\s+/, "");
+  const parts = [before, after].filter((p) => p.length > 0);
+  return parts.length > 0 ? parts.join("\n\n") + "\n" : "";
+}
+async function syncSquadsToBotSouls(config, options = {}) {
+  const botsRoot = resolveBotsRoot(options.botsRoot);
+  const teamHome = resolveTeamHome(options.teamHome);
+  const homes = await discoverLocalBotHomes(botsRoot);
+  const assignmentsByBot = /* @__PURE__ */ new Map();
+  const addAssignment = (rawName, entry) => {
+    const name = rawName?.trim();
+    if (!name) return;
+    const key = name.toLowerCase();
+    const bucket = assignmentsByBot.get(key) ?? { displayName: name, list: [] };
+    if (!bucket.list.some((x) => x.team.id === entry.team.id && x.position === "lead")) {
+      bucket.list.push(entry);
+    }
+    assignmentsByBot.set(key, bucket);
+  };
+  for (const team of config.teams) {
+    addAssignment(team.leadRole.botName, { team, position: "lead" });
+    for (const role of team.roles) {
+      if (role.bindingMode === "existing-bot" && role.boundBotName) {
+        addAssignment(role.boundBotName, { team, position: "member", role });
+      }
+    }
+  }
+  const syncedBots = [];
+  const cleanedBots = [];
+  const missingBots = [];
+  for (const [key, { displayName, list }] of assignmentsByBot.entries()) {
+    const home = homes.get(key);
+    if (!home) {
+      missingBots.push(displayName);
+      continue;
+    }
+    try {
+      const existing = await readFile9(home.soulPath, "utf8").catch(() => "");
+      const block = renderBotSoulManagedBlock(home.name, list, teamHome);
+      const next = upsertManagedSoulBlock(existing, block);
+      if (next !== existing) {
+        await writeTextAtomic(home.soulPath, next);
+      }
+      syncedBots.push(home.name);
+    } catch (error) {
+      options.log?.(`Failed to sync SOUL.md for bot "${home.name}": ${error.message}`);
+    }
+  }
+  for (const [key, home] of homes.entries()) {
+    if (assignmentsByBot.has(key)) continue;
+    try {
+      const existing = await readFile9(home.soulPath, "utf8").catch(() => "");
+      const cleaned = removeManagedSoulBlock(existing);
+      if (cleaned !== null && cleaned !== existing) {
+        await writeTextAtomic(home.soulPath, cleaned);
+        cleanedBots.push(home.name);
+      }
+    } catch (error) {
+      options.log?.(`Failed to clean SOUL.md for bot "${home.name}": ${error.message}`);
+    }
+  }
+  return { syncedBots, cleanedBots, missingBots };
 }
 
 // src/worker/team/demand-aggregator.ts
@@ -7832,6 +8018,23 @@ function buildLeadInstruction(params) {
   } else if (targetRepos.length > 0) {
     targetSection.push(`- **Target Projects/Repos**: ${targetRepos.map((r) => `\`${r}\``).join(", ")}`, "");
   }
+  const roleLines = [];
+  if (team && team.roles.length > 0) {
+    const squadRepos = collectTeamBoundRepos(team);
+    roleLines.push("## Squad Roles & Effective Repositories", "");
+    if (squadRepos.length > 0) {
+      roleLines.push(
+        `- **Squad Default Repos**: ${squadRepos.map((r) => `\`${r.repoName}\` (\`${r.repoPath}\`)`).join(", ")}`
+      );
+    }
+    for (const role of [...team.roles].sort((a, b) => a.order - b.order)) {
+      const modeTag = role.bindingMode === "existing-bot" && role.boundBotName ? `bound Bot: \`${role.boundBotName}\`` : "virtual-worker (dispatch on demand)";
+      const { repos, inherited } = resolveEffectiveRoleRepos(team, role);
+      const repoDesc = repos.length > 0 ? `${repos.map((r) => `\`${r.repoName}\``).join(", ")}${inherited ? " (inherited from squad)" : ""}` : "no repo bound";
+      roleLines.push(`- **${role.name}** (\`${role.id}\`, ${modeTag}): ${role.responsibility} \u2014 Repos: ${repoDesc}`);
+    }
+    roleLines.push("");
+  }
   return [
     `# [Team] ${demand.title}`,
     "",
@@ -7843,6 +8046,13 @@ function buildLeadInstruction(params) {
     "",
     ...targetSection,
     ...demand.description ? ["## Requirement Description", "", demand.description, ""] : [],
+    ...roleLines,
+    "## Execution Contract",
+    "",
+    "- Roles marked `virtual-worker` are lightweight on-demand roles (not standalone bots): coordinate them by dispatching workers (`orca orchestration worker-start`) or running structured role reviews before implementation.",
+    "- Roles with empty `repos` inherit the squad default repositories listed above.",
+    "- Record key role discussions, agreed consensus, execution milestones, and delivery metadata via `team-ctl` so OrcaWorld updates the live swimlane and consensus card.",
+    "",
     "## Team Roster (`team.json`)",
     "",
     "```json",
@@ -8003,7 +8213,9 @@ var TeamEngine = class {
         case "team.saveConfig": {
           this.aggregator.touchActivity();
           const req = input;
-          const saved = await this.configMgr.saveConfig(req.config);
+          const saved = await this.configMgr.saveConfig(req.config, {
+            syncToBots: req.syncToBots !== false
+          });
           this.broadcast("team.configChanged", { config: saved.config, updatedAt: saved.savedAt });
           this.aggregator.notifyMutation();
           return { ok: true, result: saved };

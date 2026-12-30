@@ -8,7 +8,7 @@ import {
   type TeamConfigV1,
   type TeamWorkspaceConfig
 } from '../src/shared/team-contract.ts'
-import { TeamConfigMgr } from '../src/worker/team/team-config.ts'
+import { BOT_SOUL_SYNC_END, BOT_SOUL_SYNC_START, TeamConfigMgr } from '../src/worker/team/team-config.ts'
 import type { ExecRunner } from '../src/worker/team/exec-limiter.ts'
 
 async function withTempDir(fn: (dir: string) => Promise<void>): Promise<void> {
@@ -209,6 +209,118 @@ describe('TeamConfigMgr', () => {
       assert.equal(single.isGit, true)
       assert.equal(single.repos.length, 1)
       assert.equal(single.repos[0].repoPath, directWs)
+    })
+  })
+
+  it('idempotently syncs squad rosters into Lead & bound Bot SOUL.md with repo inheritance and cleans up removed Bots', async () => {
+    await withTempDir(async (dir) => {
+      const home = join(dir, 'orca-team')
+      const botsRoot = join(dir, 'bots')
+      const leadDir = join(botsRoot, 'agent')
+      const devBotDir = join(botsRoot, 'devbot')
+      await mkdir(leadDir, { recursive: true })
+      await mkdir(devBotDir, { recursive: true })
+
+      await writeFile(join(leadDir, 'bot.json'), JSON.stringify({ id: 'b1', name: 'Agent项目负责人' }), 'utf8')
+      await writeFile(
+        join(leadDir, 'SOUL.md'),
+        '# Agent项目负责人\n\n手写身份说明，不可被覆盖。\n',
+        'utf8'
+      )
+      await writeFile(join(devBotDir, 'bot.json'), JSON.stringify({ id: 'b2', name: 'DevBot' }), 'utf8')
+      await writeFile(join(devBotDir, 'SOUL.md'), '# DevBot\n\n专注后端研发。\n', 'utf8')
+
+      const mgr = new TeamConfigMgr({ teamHome: home, botsRoot })
+
+      const squad = createTeamFromTemplate('custom', '航旅agent', 'team-hanglv')
+      squad.leadRole = {
+        name: '团队总控',
+        botName: 'Agent项目负责人',
+        responsibility: '统筹需求与交付'
+      }
+      squad.roles = [
+        {
+          id: 'pm',
+          name: '产品',
+          responsibility: '负责产品流程',
+          order: 1,
+          bindingMode: 'virtual-worker',
+          boundBotName: null,
+          repos: [
+            {
+              workspaceName: 'hanglv-agent',
+              workspacePath: '/repo/hanglv-agent',
+              repoName: 'nhl-agent-ser',
+              repoPath: '/repo/hanglv-agent/nhl-agent-ser',
+              isGit: true
+            }
+          ]
+        },
+        {
+          id: 'qa',
+          name: '测试',
+          responsibility: '负责测试验收',
+          order: 2,
+          bindingMode: 'virtual-worker',
+          boundBotName: null,
+          repos: [] // empty -> must inherit squad repos
+        },
+        {
+          id: 'dev',
+          name: '研发',
+          responsibility: '负责代码实现',
+          order: 3,
+          bindingMode: 'existing-bot',
+          boundBotName: 'DevBot',
+          repos: []
+        },
+        {
+          id: 'sec',
+          name: '安全',
+          responsibility: '负责安全审查',
+          order: 4,
+          bindingMode: 'existing-bot',
+          boundBotName: 'GhostBot',
+          repos: []
+        }
+      ]
+
+      const saved1 = await mgr.saveConfig(
+        { version: 2, activeTeamId: 'team-hanglv', teams: [squad] },
+        { syncToBots: true }
+      )
+      assert.deepEqual(saved1.botSync?.syncedBots.sort(), ['Agent项目负责人', 'DevBot'])
+      assert.deepEqual(saved1.botSync?.missingBots, ['GhostBot'])
+      assert.deepEqual(saved1.botSync?.cleanedBots, [])
+
+      const leadSoul1 = await readFile(join(leadDir, 'SOUL.md'), 'utf8')
+      assert.ok(leadSoul1.includes('手写身份说明，不可被覆盖。'), 'user-written SOUL.md content must be preserved')
+      assert.ok(leadSoul1.includes(BOT_SOUL_SYNC_START) && leadSoul1.includes(BOT_SOUL_SYNC_END))
+      assert.ok(leadSoul1.includes('航旅agent'))
+      assert.ok(leadSoul1.includes('nhl-agent-ser'))
+      assert.ok(leadSoul1.includes('继承小队仓库'), 'empty-repo virtual role must inherit squad repos')
+
+      const devSoul1 = await readFile(join(devBotDir, 'SOUL.md'), 'utf8')
+      assert.ok(devSoul1.includes('专注后端研发。'))
+      assert.ok(devSoul1.includes('成员角色（研发'))
+      assert.ok(devSoul1.includes('总控 Bot：Agent项目负责人'))
+
+      // Re-saving must be idempotent (exactly one managed block, no duplicates)
+      await mgr.saveConfig({ version: 2, activeTeamId: 'team-hanglv', teams: [squad] }, { syncToBots: true })
+      const leadSoul2 = await readFile(join(leadDir, 'SOUL.md'), 'utf8')
+      assert.equal(leadSoul2, leadSoul1)
+      assert.equal(leadSoul2.split(BOT_SOUL_SYNC_START).length - 1, 1)
+
+      // Removing DevBot from the squad must cleanly strip its managed block while keeping user text
+      squad.roles = squad.roles.filter((r) => r.id !== 'dev' && r.id !== 'sec')
+      const saved3 = await mgr.saveConfig(
+        { version: 2, activeTeamId: 'team-hanglv', teams: [squad] },
+        { syncToBots: true }
+      )
+      assert.deepEqual(saved3.botSync?.cleanedBots, ['DevBot'])
+      const devSoulCleaned = await readFile(join(devBotDir, 'SOUL.md'), 'utf8')
+      assert.equal(devSoulCleaned, '# DevBot\n\n专注后端研发。\n')
+      assert.equal(devSoulCleaned.includes(BOT_SOUL_SYNC_START), false)
     })
   })
 })

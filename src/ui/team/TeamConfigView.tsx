@@ -42,6 +42,7 @@ export function TeamConfigView({
   const [draft, setDraft] = useState<TeamConfig>(config)
   const [selectedRoleId, setSelectedRoleId] = useState<string>('')
   const [saving, setSaving] = useState(false)
+  const [syncToBots, setSyncToBots] = useState(true)
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [showTemplateMenu, setShowTemplateMenu] = useState(false)
 
@@ -260,16 +261,21 @@ export function TeamConfigView({
   const handleSave = async () => {
     setSaving(true)
     setFeedback(null)
-    const res = await client.request('team.saveConfig', { config: draft })
+    const res = await client.request('team.saveConfig', { config: draft, syncToBots })
     setSaving(false)
     if (!res.ok) {
       setFeedback({ kind: 'err', text: res.error.message })
       return
     }
     onConfigSaved(res.result.config)
+    const time = new Date(res.result.savedAt).toLocaleTimeString()
+    const syncedBots = res.result.botSync?.syncedBots ?? []
     setFeedback({
       kind: 'ok',
-      text: t('config.savedOk', { time: new Date(res.result.savedAt).toLocaleTimeString() })
+      text:
+        syncedBots.length > 0
+          ? t('config.savedWithBotSync', { time, bots: syncedBots.join('、') })
+          : t('config.savedOk', { time })
     })
   }
 
@@ -312,7 +318,24 @@ export function TeamConfigView({
             </div>
           </div>
 
-          <div className="tw-row" style={{ gap: 6 }}>
+          <div className="tw-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 11.5,
+                cursor: 'pointer',
+                userSelect: 'none'
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={syncToBots}
+                onChange={(e) => setSyncToBots(e.target.checked)}
+              />
+              <span>{t('config.syncBotsToggle')}</span>
+            </label>
             <button type="button" className="tw-btn tw-btn-sm" onClick={() => setShowTemplateMenu((v) => !v)}>
               {t('config.newTeamBtn')}
             </button>

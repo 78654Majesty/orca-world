@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import {
   createStarterWorkspaceConfig,
+  type BotSoulSyncSummary,
   type BoundRepo,
   type DiscoveredBot,
   type DynamicTeamRole,
@@ -26,10 +27,44 @@ const VALID_KINDS = new Set<TeamRoleKind>(['cto', 'dev', 'qa', 'custom'])
 
 export interface TeamConfigMgrOptions {
   teamHome?: string
+  botsRoot?: string
   cliPath?: string | null
   limiter?: ExecLimiter
   exec?: ExecRunner
   log?: (message: string) => void
+}
+
+export const BOT_SOUL_SYNC_START = '<!-- orcaworld:squad-start -->'
+export const BOT_SOUL_SYNC_END = '<!-- orcaworld:squad-end -->'
+
+export function resolveBotsRoot(override?: string): string {
+  const raw = override?.trim() || process.env.ORCA_BOTS_HOME?.trim()
+  return resolve(raw || join(homedir(), '.orca', 'bots'))
+}
+
+/** Collects deduplicated repos across all roles in a squad for role fallback inheritance. */
+export function collectTeamBoundRepos(team: TeamDefinition): BoundRepo[] {
+  const seen = new Set<string>()
+  const out: BoundRepo[] = []
+  for (const role of team.roles) {
+    for (const r of role.repos) {
+      const key = (r.repoPath || r.repoName).trim().toLowerCase()
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      out.push(r)
+    }
+  }
+  return out
+}
+
+/** Returns a role's own repos when configured, or inherits the squad's bound repos when empty. */
+export function resolveEffectiveRoleRepos(
+  team: TeamDefinition,
+  role: DynamicTeamRole
+): { repos: BoundRepo[]; inherited: boolean } {
+  if (role.repos.length > 0) return { repos: role.repos, inherited: false }
+  const squadRepos = collectTeamBoundRepos(team)
+  return { repos: squadRepos, inherited: squadRepos.length > 0 }
 }
 
 export function resolveTeamHome(override?: string): string {
@@ -41,10 +76,9 @@ export function createStarterTeamConfig(): TeamWorkspaceConfig {
   return createStarterWorkspaceConfig()
 }
 
-export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
+export async function writeTextAtomic(filePath: string, content: string): Promise<void> {
   await mkdir(dirname(filePath), { recursive: true })
   const tmpPath = `${filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
-  const content = JSON.stringify(data, null, 2) + '\n'
   try {
     await writeFile(tmpPath, content, 'utf8')
     await rename(tmpPath, filePath)
@@ -52,6 +86,10 @@ export async function writeJsonAtomic(filePath: string, data: unknown): Promise<
     await unlink(tmpPath).catch(() => undefined)
     throw error
   }
+}
+
+export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
+  await writeTextAtomic(filePath, JSON.stringify(data, null, 2) + '\n')
 }
 
 export async function hasGitMarker(dirPath: string): Promise<boolean> {
@@ -147,12 +185,14 @@ export async function scanWorkspacePath(
 
 export class TeamConfigMgr {
   private readonly homeOverride?: string
+  private readonly botsRootOverride?: string
   private cliPath: string | null
   private readonly run: ExecRunner
   private readonly log: (message: string) => void
 
   constructor(options: TeamConfigMgrOptions = {}) {
     this.homeOverride = options.teamHome
+    this.botsRootOverride = options.botsRoot
     this.cliPath = options.cliPath ?? null
     const limiter = options.limiter ?? new ExecLimiter(2, 5000)
     this.run = options.exec ?? ((file, args, opts) => limiter.exec(file, args, opts))
@@ -189,10 +229,25 @@ export class TeamConfigMgr {
     }
   }
 
-  async saveConfig(input: TeamWorkspaceConfig | TeamConfigV1): Promise<{ config: TeamWorkspaceConfig; savedAt: number }> {
+  async saveConfig(
+    input: TeamWorkspaceConfig | TeamConfigV1,
+    options: { syncToBots?: boolean } = {}
+  ): Promise<{ config: TeamWorkspaceConfig; savedAt: number; botSync?: BotSoulSyncSummary }> {
     const normalized = validateAndNormalizeWorkspaceConfig(input)
     await writeJsonAtomic(this.getConfigPath(), normalized)
-    return { config: normalized, savedAt: Date.now() }
+    let botSync: BotSoulSyncSummary | undefined
+    if (options.syncToBots) {
+      // Never touch the host's real ~/.orca/bots when an isolated teamHome is passed without an explicit botsRoot.
+      const effectiveBotsRoot = this.botsRootOverride ?? (this.homeOverride ? undefined : resolveBotsRoot())
+      if (effectiveBotsRoot) {
+        botSync = await syncSquadsToBotSouls(normalized, {
+          botsRoot: effectiveBotsRoot,
+          teamHome: this.getTeamHome(),
+          log: this.log
+        })
+      }
+    }
+    return { config: normalized, savedAt: Date.now(), ...(botSync ? { botSync } : {}) }
   }
 
   async scanRepos(options: { roots?: string[]; signal?: AbortSignal } = {}): Promise<{
@@ -464,4 +519,194 @@ function normalizeBoundRepos(reposRaw: unknown): BoundRepo[] {
       }
     })
     .filter((repo): repo is BoundRepo => repo !== null)
+}
+
+interface BotSoulAssignment {
+  team: TeamDefinition
+  position: 'lead' | 'member'
+  role?: DynamicTeamRole
+}
+
+interface LocalBotHome {
+  name: string
+  dir: string
+  soulPath: string
+}
+
+async function discoverLocalBotHomes(botsRoot: string): Promise<Map<string, LocalBotHome>> {
+  const byName = new Map<string, LocalBotHome>()
+  let entries
+  try {
+    entries = await readdir(botsRoot, { withFileTypes: true })
+  } catch {
+    return byName
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+    const dir = join(botsRoot, entry.name)
+    try {
+      const raw = await readFile(join(dir, 'bot.json'), 'utf8')
+      const parsed = JSON.parse(raw) as { name?: string }
+      const name = typeof parsed?.name === 'string' ? parsed.name.trim() : ''
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (!byName.has(key)) {
+        byName.set(key, { name, dir, soulPath: join(dir, 'SOUL.md') })
+      }
+    } catch {
+      // ignore non-bot directories
+    }
+  }
+  return byName
+}
+
+function renderBotSoulManagedBlock(botName: string, assignments: BotSoulAssignment[], teamHome: string): string {
+  const lines: string[] = [
+    BOT_SOUL_SYNC_START,
+    '## OrcaWorld Squad Roster (Auto-Synced)',
+    '',
+    `> 以下小队编组由 OrcaWorld 从 \`${join(teamHome, 'team.json')}\` 自动同步。直接私聊或收到需求时，请以此作为你的团队编组与项目职责依据；如需查看最新详情可直接读取该文件。`,
+    ''
+  ]
+
+  for (const a of assignments) {
+    const { team } = a
+    const squadRepos = collectTeamBoundRepos(team)
+    const positionLabel =
+      a.position === 'lead'
+        ? `总控 Lead（${team.leadRole.name}：${team.leadRole.responsibility}）`
+        : `成员角色（${a.role?.name ?? 'Member'}：${a.role?.responsibility ?? ''}；总控 Bot：${team.leadRole.botName || '未指定'}）`
+
+    lines.push(`### 小队：${team.name}`)
+    lines.push(`- **你的身份**：${botName} — ${positionLabel}`)
+    if (team.description) lines.push(`- **小队说明**：${team.description}`)
+    if (squadRepos.length > 0) {
+      lines.push(
+        `- **小队绑定项目/仓库**：${squadRepos.map((r) => `\`${r.repoName}\` (\`${r.repoPath}\`)`).join('、')}`
+      )
+    } else {
+      lines.push('- **小队绑定项目/仓库**：暂未绑定')
+    }
+    if (team.roles.length > 0) {
+      lines.push('- **小队角色分工**：')
+      for (const role of [...team.roles].sort((x, y) => x.order - y.order)) {
+        const modeLabel =
+          role.bindingMode === 'existing-bot' && role.boundBotName
+            ? `独立 Bot：\`${role.boundBotName}\``
+            : '虚拟角色 `virtual-worker`（按需派发 Worker 或由总控统筹执行）'
+        const { repos, inherited } = resolveEffectiveRoleRepos(team, role)
+        const repoLabel =
+          repos.length > 0
+            ? `${repos.map((r) => `\`${r.repoName}\``).join('、')}${inherited ? '（继承小队仓库）' : ''}`
+            : '未绑定仓库'
+        lines.push(`  - **${role.name}**（${modeLabel}）：${role.responsibility}｜仓库：${repoLabel}`)
+      }
+    }
+    lines.push('')
+  }
+
+  lines.push('### 小队协作约定')
+  lines.push('- `virtual-worker` 角色是轻量按需分工（不会出现在 `orca bot list` 的常驻列表里）；需要并行落地时由总控按需通过 `orca orchestration worker-start` 派发 Worker，或在方案阶段按角色视角逐一评审。')
+  lines.push('- 角色未单独勾选仓库时，默认继承所属小队已绑定的全部项目仓库。')
+  lines.push('- 无论是直接私聊还是通过 OrcaWorld 发起需求，遇到复杂交付任务时优先拆解分工、明确验收标准，并在关键节点通过 Orca Item / Needs You 请主人拍板。')
+  lines.push(BOT_SOUL_SYNC_END)
+  return lines.join('\n')
+}
+
+export function upsertManagedSoulBlock(existing: string, block: string): string {
+  const startIdx = existing.indexOf(BOT_SOUL_SYNC_START)
+  const endIdx = existing.indexOf(BOT_SOUL_SYNC_END)
+  if (startIdx >= 0 && endIdx > startIdx) {
+    const before = existing.slice(0, startIdx).replace(/\s+$/, '')
+    const after = existing.slice(endIdx + BOT_SOUL_SYNC_END.length).replace(/^\s+/, '')
+    const parts = [before, block, after].filter((p) => p.length > 0)
+    return parts.join('\n\n') + '\n'
+  }
+  const trimmed = existing.replace(/\s+$/, '')
+  return (trimmed ? `${trimmed}\n\n${block}` : block) + '\n'
+}
+
+export function removeManagedSoulBlock(existing: string): string | null {
+  const startIdx = existing.indexOf(BOT_SOUL_SYNC_START)
+  const endIdx = existing.indexOf(BOT_SOUL_SYNC_END)
+  if (startIdx < 0 || endIdx <= startIdx) return null
+  const before = existing.slice(0, startIdx).replace(/\s+$/, '')
+  const after = existing.slice(endIdx + BOT_SOUL_SYNC_END.length).replace(/^\s+/, '')
+  const parts = [before, after].filter((p) => p.length > 0)
+  return parts.length > 0 ? parts.join('\n\n') + '\n' : ''
+}
+
+/**
+ * Idempotently syncs OrcaWorld squad definitions into a managed block inside each assigned Bot's `SOUL.md`,
+ * and cleans up stale managed blocks from Bots that are no longer assigned to any squad.
+ */
+export async function syncSquadsToBotSouls(
+  config: TeamWorkspaceConfig,
+  options: { botsRoot?: string; teamHome?: string; log?: (msg: string) => void } = {}
+): Promise<BotSoulSyncSummary> {
+  const botsRoot = resolveBotsRoot(options.botsRoot)
+  const teamHome = resolveTeamHome(options.teamHome)
+  const homes = await discoverLocalBotHomes(botsRoot)
+
+  const assignmentsByBot = new Map<string, { displayName: string; list: BotSoulAssignment[] }>()
+  const addAssignment = (rawName: string | null | undefined, entry: BotSoulAssignment) => {
+    const name = rawName?.trim()
+    if (!name) return
+    const key = name.toLowerCase()
+    const bucket = assignmentsByBot.get(key) ?? { displayName: name, list: [] }
+    // Avoid duplicating the same team for the same bot when it is both lead and bound role
+    if (!bucket.list.some((x) => x.team.id === entry.team.id && x.position === 'lead')) {
+      bucket.list.push(entry)
+    }
+    assignmentsByBot.set(key, bucket)
+  }
+
+  for (const team of config.teams) {
+    addAssignment(team.leadRole.botName, { team, position: 'lead' })
+    for (const role of team.roles) {
+      if (role.bindingMode === 'existing-bot' && role.boundBotName) {
+        addAssignment(role.boundBotName, { team, position: 'member', role })
+      }
+    }
+  }
+
+  const syncedBots: string[] = []
+  const cleanedBots: string[] = []
+  const missingBots: string[] = []
+
+  for (const [key, { displayName, list }] of assignmentsByBot.entries()) {
+    const home = homes.get(key)
+    if (!home) {
+      missingBots.push(displayName)
+      continue
+    }
+    try {
+      const existing = await readFile(home.soulPath, 'utf8').catch(() => '')
+      const block = renderBotSoulManagedBlock(home.name, list, teamHome)
+      const next = upsertManagedSoulBlock(existing, block)
+      if (next !== existing) {
+        await writeTextAtomic(home.soulPath, next)
+      }
+      syncedBots.push(home.name)
+    } catch (error) {
+      options.log?.(`Failed to sync SOUL.md for bot "${home.name}": ${(error as Error).message}`)
+    }
+  }
+
+  // Clean up managed blocks from Bots that are no longer assigned to any squad
+  for (const [key, home] of homes.entries()) {
+    if (assignmentsByBot.has(key)) continue
+    try {
+      const existing = await readFile(home.soulPath, 'utf8').catch(() => '')
+      const cleaned = removeManagedSoulBlock(existing)
+      if (cleaned !== null && cleaned !== existing) {
+        await writeTextAtomic(home.soulPath, cleaned)
+        cleanedBots.push(home.name)
+      }
+    } catch (error) {
+      options.log?.(`Failed to clean SOUL.md for bot "${home.name}": ${(error as Error).message}`)
+    }
+  }
+
+  return { syncedBots, cleanedBots, missingBots }
 }

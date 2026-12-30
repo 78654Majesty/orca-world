@@ -187,7 +187,9 @@ export class TeamEngine {
         case 'team.saveConfig': {
           this.aggregator.touchActivity()
           const req = input as TeamRpcRequest<'team.saveConfig'>
-          const saved = await this.configMgr.saveConfig(req.config as TeamWorkspaceConfig | TeamConfigV1)
+          const saved = await this.configMgr.saveConfig(req.config as TeamWorkspaceConfig | TeamConfigV1, {
+            syncToBots: req.syncToBots !== false
+          })
           this.broadcast('team.configChanged', { config: saved.config, updatedAt: saved.savedAt })
           this.aggregator.notifyMutation()
           return { ok: true, result: saved } as TeamRpcResponse<M>

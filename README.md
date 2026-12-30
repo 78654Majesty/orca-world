@@ -39,7 +39,7 @@ Running multiple AI agents in [Orca](https://orca.so) is powerful, but once seve
 The **Mission Dashboard** (`Quest Log`) is your global control room. It automatically aggregates three live work sources in Orca without duplicating items:
 
 - **Multi-Team Squad Demands** — Structured quests coordinated by your configured squads.
-- **Standalone Orca Bot Tasks** — Items owned by independent bots that are not bound to a specific squad.
+- **Standalone Orca Bot Tasks & Direct Chats** — Both structured Bot Items and direct Bot chats (including Home Chats) are aggregated automatically without dropping informal conversations.
 - **Native Project Workspace Sessions** — Active or idle agent sessions across your local Orca git repositories and folders.
 
 A clickable **4-cell status HUD** (`Boss Ask / Needs You`, `Active`, `Done`, `Idle`) separates decisions waiting on you from active execution, truly delivered items, and idle workspace sessions. Grouped owner dropdowns (`[Team]`, `[Bot]`, `[Project]`) and a default-expanded **2-level ownership tree** keep historical work tidy while keeping urgent items pinned at the top.
@@ -58,24 +58,30 @@ A clickable **4-cell status HUD** (`Boss Ask / Needs You`, `Active`, `Done`, `Id
 
 For each squad, you assign a **Lead Bot** (your entry point that receives new demands and coordinates execution), add/reorder custom roles (binding either an existing Orca Bot or a lightweight virtual worker dispatched by the Lead Bot), and bind target repositories or sub-apps with a tri-state folder tree.
 
+When you click **Save Config** (with **Sync squad to Bot SOUL.md** enabled by default), OrcaWorld idempotently writes a managed roster block (`<!-- orcaworld:squad-start --> ... <!-- orcaworld:squad-end -->`) into the Lead Bot's (and any bound sub-Bot's) `SOUL.md` without touching your hand-written instructions. Roles left with no explicit repo selection automatically inherit the squad's bound repositories — so whether you chat with the Lead Bot directly or launch a structured quest from OrcaWorld, the Bot immediately knows its squad, virtual roles, and repositories.
+
 ![OrcaWorld Squad Configuration](./docs/images/en/squad-config.png)
 
 ---
 
-### 3. How a Squad Refines Requirements & Collaborates
+### 3. End-to-End Core Workflow: From Setup to Delivery
 
-This is the core workflow of OrcaWorld: **you do not need a 10-page PRD before starting**. You start with a rough idea, and your squad refines it into an agreed plan before shipping.
+OrcaWorld connects your native Orca Bots and structured squad execution into one continuous loop — **you do not need a 10-page PRD before starting**, and **you can work from either direct Bot chat or OrcaWorld's `+ Quest` button**:
 
 ```mermaid
 flowchart LR
-  A["1. Rough Idea<br/>(+ New Quest)"] --> B["2. Role Group Chat<br/>& Consensus Card"]
+  S["0. Create Bot & Save Squad<br/>(Auto-sync to SOUL.md)"] --> A["1. Direct Bot Chat<br/>or + New Quest"]
+  A --> B["2. Role Group Chat<br/>& Consensus Card"]
   B --> C["3. 4-Column Swimlane<br/>Parallel Execution"]
   C --> D["4. Decision Gate<br/>(Needs You)"]
   D -->|Approve| E["5. Ship & Verify<br/>Delivery Package"]
   D -->|Rework Notes| B
 ```
 
-1. **Throw a Rough Idea (`+ Quest`)** — Pick a squad, optionally check target repositories, and describe your goal in plain language. OrcaWorld saves the brief and hands it to the squad's Lead Bot via Orca's sanctioned orchestration channel.
+0. **Create Bot & Configure Squad (`Party Config`)** — Create or pick an Orca Bot as Lead Bot, define roles (`virtual-worker` or bound existing Bot), check target repos, and click **Save Config**. OrcaWorld saves `~/.orca-team/team.json` and syncs the managed squad roster into the Bot's `SOUL.md`.
+1. **Start from Either Entry Point** —
+   - **Direct Bot Chat**: Chat with your Lead Bot in Orca as usual; it already knows its squad roles & bound repos from `SOUL.md`, and the conversation automatically appears in OrcaWorld's Mission Dashboard.
+   - **Structured Squad Quest (`+ Quest`)**: Pick a squad and target repos, describe your rough goal in plain language, and OrcaWorld hands a full brief + execution contract to the Lead Bot via `orca orchestration send`.
 2. **Structured Group Chat & Consensus (`Chat & Consensus`)** — The Lead Bot coordinates squad roles to clarify boundaries, challenge risks, split concrete tasks, and define acceptance criteria. Your initial idea appears on the **right**, each AI role appears on the **left** with its own color-coded speaker badge, and the final agreed scope is pinned at the top in a collapsible **Agreed Consensus Card**.
 3. **Live 4-Column Swimlane Topology** — As roles execute, the swimlane maps progress end-to-end across **Lead & Alignment → Team Roles → Workspace & Output → Delivery Package**, with `Fit / 75% / 100%` zoom controls so all columns stay readable alongside the right-hand inspector.
 4. **Pause Safely at Milestones** — Whenever a squad hits a product decision, release gate, or ambiguity, it raises a **Needs You** gate instead of guessing silently.
@@ -107,9 +113,18 @@ When a squad or bot needs your call, clicking the alert opens the **Decision Gat
 
 ## How to Install & Get Started
 
-> **Prerequisites**: [Orca](https://orca.so) (`>= 1.4.259`) with the `orca` CLI available in `PATH`, and Node.js `>= 20`.
+> **Prerequisites**: [Orca](https://orca.so) (`>= 1.4.259`). For local development builds (Method 2 & 3), also ensure Node.js `>= 20` and the `orca` CLI in `PATH`.
 
-### Method 1: Install with AI (Recommended)
+### Method 1: Install from Orca Community Plugins (Recommended)
+
+OrcaWorld is listed directly in Orca's built-in **Orca Community Plugins** catalog (`https://onorca.dev/plugins/78654majesty/orca-world`):
+
+1. Open **Orca → Settings → Plugins**.
+2. Search for **OrcaWorld** (`78654majesty.orcaworld`) in **Orca Community Plugins** and click **Install** (or run `orca plugin install 78654majesty.orcaworld`).
+3. Review the least-privilege capability prompt and approve installation.
+4. When a new release ships, update in **Settings → Plugins** or run `orca plugin update 78654majesty.orcaworld` (updates with unchanged capabilities keep your existing approval).
+
+### Method 2: Install from Source with AI
 
 Copy and paste this prompt into **Orca Agent**, **Claude Code**, **Codex**, or **Antigravity**:
 
@@ -123,7 +138,7 @@ Please install the OrcaWorld (orca-world) plugin into my local Orca instance:
 5. Run `orca plugin dev reload --json` and confirm `local.orcaworld` is running, then open the panel with `orca plugin open local.orcaworld --panel workbench`.
 ```
 
-### Method 2: Manual Installation
+### Method 3: Manual Source Build
 
 ```bash
 # 1. Clone the repository
@@ -148,8 +163,8 @@ orca plugin dev load ./plugin
 
 ### First 3-Minute Quickstart
 
-1. **Create Your First Squad** — Open the **Party Config** (`小队配置`) tab, pick a starter template (or start blank), bind a Lead Bot, customize your roles, and check target repositories. Click **Save Config**.
-2. **Submit a Rough Idea** — Click **+ Quest** (`+ 发起需求`), choose your squad and target repos, write a short goal, preview the dispatch command, and confirm.
+1. **Create Your First Squad & Sync to Bot** — Open **Party Config** (`小队配置`), pick a starter template (or start blank), bind a Lead Bot, customize roles and repositories, keep **Sync squad to Bot SOUL.md** checked, and click **Save Config**. Your Lead Bot immediately knows its squad roles and bound projects even in direct chat.
+2. **Start a Direct Chat or Submit a Quest** — Either chat directly with your Lead Bot in Orca (tracked automatically in the Mission Dashboard) or click **+ Quest** (`+ 发起需求`) to dispatch a structured squad brief with execution contract.
 3. **Track Consensus & Parallel Execution** — Open the quest from the **Mission Dashboard** to watch roles refine requirements in **Chat & Consensus**, lock the **Agreed Consensus Card**, and progress across the 4-column **Swimlane**.
 4. **Approve or Request Rework** — When the quest enters **Needs You**, pick an option (or add rework notes) in the **Decision Gate** and submit once — OrcaWorld locks duplicate clicks and syncs status automatically.
 

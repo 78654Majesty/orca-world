@@ -7610,7 +7610,9 @@ var ZH_DICT = {
   "config.newTeamBtn": "+ \u65B0\u5EFA\u56E2\u961F",
   "config.saveBtn": "\u4FDD\u5B58\u914D\u7F6E",
   "config.savingBtn": "\u4FDD\u5B58\u4E2D\u2026",
+  "config.syncBotsToggle": "\u540C\u6B65\u7F16\u7EC4\u5230 Bot (SOUL.md)",
   "config.savedOk": "\u591A\u56E2\u961F\u914D\u7F6E\u5DF2\u4FDD\u5B58\uFF08{time}\uFF09",
+  "config.savedWithBotSync": "\u914D\u7F6E\u5DF2\u4FDD\u5B58\uFF08{time}\uFF09\uFF0C\u5DF2\u540C\u6B65\u7F16\u7EC4\u81F3 Bot\uFF1A{bots}",
   "config.templateTitle": "\u9009\u62E9\u65B0\u56E2\u961F\u8D77\u59CB\u6A21\u677F\uFF08\u521B\u5EFA\u540E\u53EF\u81EA\u7531\u589E\u5220\u6539\u89D2\u8272\uFF09",
   "config.tplDevName": "\u8F6F\u4EF6\u7814\u53D1\u4EA4\u4ED8",
   "config.tplDevDesc": "\u603B\u63A7 + \u5F00\u53D1 + \u6D4B\u8BD5 \xB7 \u9002\u914D Git \u591A\u4ED3\u534F\u540C\u4E0E\u4EE3\u7801 Diff \u9A8C\u6536",
@@ -7956,7 +7958,9 @@ var EN_DICT = {
   "config.newTeamBtn": "+ New Team",
   "config.saveBtn": "Save Config",
   "config.savingBtn": "Saving\u2026",
+  "config.syncBotsToggle": "Sync squad to Bot SOUL.md",
   "config.savedOk": "Team configuration saved ({time})",
+  "config.savedWithBotSync": "Saved ({time}) \xB7 synced squad roster to Bot(s): {bots}",
   "config.templateTitle": "Pick a starter template (all roles remain fully editable)",
   "config.tplDevName": "Software Delivery",
   "config.tplDevDesc": "Lead + Dev + QA \xB7 Multi-repo Git delivery & diff review",
@@ -11921,6 +11925,7 @@ function TeamConfigView({
   const [draft, setDraft] = (0, import_react8.useState)(config);
   const [selectedRoleId, setSelectedRoleId] = (0, import_react8.useState)("");
   const [saving, setSaving] = (0, import_react8.useState)(false);
+  const [syncToBots, setSyncToBots] = (0, import_react8.useState)(true);
   const [feedback, setFeedback] = (0, import_react8.useState)(null);
   const [showTemplateMenu, setShowTemplateMenu] = (0, import_react8.useState)(false);
   const [offerDraft, setOfferDraft] = (0, import_react8.useState)(null);
@@ -12105,16 +12110,18 @@ function TeamConfigView({
   const handleSave = async () => {
     setSaving(true);
     setFeedback(null);
-    const res = await client.request("team.saveConfig", { config: draft });
+    const res = await client.request("team.saveConfig", { config: draft, syncToBots });
     setSaving(false);
     if (!res.ok) {
       setFeedback({ kind: "err", text: res.error.message });
       return;
     }
     onConfigSaved(res.result.config);
+    const time = new Date(res.result.savedAt).toLocaleTimeString();
+    const syncedBots = res.result.botSync?.syncedBots ?? [];
     setFeedback({
       kind: "ok",
-      text: t("config.savedOk", { time: new Date(res.result.savedAt).toLocaleTimeString() })
+      text: syncedBots.length > 0 ? t("config.savedWithBotSync", { time, bots: syncedBots.join("\u3001") }) : t("config.savedOk", { time })
     });
   };
   if (!activeTeam) {
@@ -12147,7 +12154,31 @@ function TeamConfigView({
           );
         }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", style: { gap: 8, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+          "label",
+          {
+            style: {
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              fontSize: 11.5,
+              cursor: "pointer",
+              userSelect: "none"
+            },
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                "input",
+                {
+                  type: "checkbox",
+                  checked: syncToBots,
+                  onChange: (e) => setSyncToBots(e.target.checked)
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("config.syncBotsToggle") })
+            ]
+          }
+        ),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: () => setShowTemplateMenu((v) => !v), children: t("config.newTeamBtn") }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
           "button",

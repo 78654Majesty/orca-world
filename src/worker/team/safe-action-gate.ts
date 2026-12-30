@@ -15,7 +15,7 @@ import {
   type TeamDefinition
 } from '../../shared/team-contract.ts'
 import { ExecLimiter, extractCliErrorMessage, parseJsonOutput, type ExecRunner } from './exec-limiter.ts'
-import { resolveTeamHome, TeamConfigMgr, writeJsonAtomic } from './team-config.ts'
+import { collectTeamBoundRepos, resolveEffectiveRoleRepos, resolveTeamHome, TeamConfigMgr, writeJsonAtomic } from './team-config.ts'
 
 const DEMAND_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const NEEDS_YOU_DEDUP_TTL_MS = 60_000
@@ -746,6 +746,30 @@ function buildLeadInstruction(params: {
     targetSection.push(`- **Target Projects/Repos**: ${targetRepos.map((r) => `\`${r}\``).join(', ')}`, '')
   }
 
+  const roleLines: string[] = []
+  if (team && team.roles.length > 0) {
+    const squadRepos = collectTeamBoundRepos(team)
+    roleLines.push('## Squad Roles & Effective Repositories', '')
+    if (squadRepos.length > 0) {
+      roleLines.push(
+        `- **Squad Default Repos**: ${squadRepos.map((r) => `\`${r.repoName}\` (\`${r.repoPath}\`)`).join(', ')}`
+      )
+    }
+    for (const role of [...team.roles].sort((a, b) => a.order - b.order)) {
+      const modeTag =
+        role.bindingMode === 'existing-bot' && role.boundBotName
+          ? `bound Bot: \`${role.boundBotName}\``
+          : 'virtual-worker (dispatch on demand)'
+      const { repos, inherited } = resolveEffectiveRoleRepos(team, role)
+      const repoDesc =
+        repos.length > 0
+          ? `${repos.map((r) => `\`${r.repoName}\``).join(', ')}${inherited ? ' (inherited from squad)' : ''}`
+          : 'no repo bound'
+      roleLines.push(`- **${role.name}** (\`${role.id}\`, ${modeTag}): ${role.responsibility} — Repos: ${repoDesc}`)
+    }
+    roleLines.push('')
+  }
+
   return [
     `# [Team] ${demand.title}`,
     '',
@@ -757,6 +781,13 @@ function buildLeadInstruction(params: {
     '',
     ...targetSection,
     ...(demand.description ? ['## Requirement Description', '', demand.description, ''] : []),
+    ...roleLines,
+    '## Execution Contract',
+    '',
+    '- Roles marked `virtual-worker` are lightweight on-demand roles (not standalone bots): coordinate them by dispatching workers (`orca orchestration worker-start`) or running structured role reviews before implementation.',
+    '- Roles with empty `repos` inherit the squad default repositories listed above.',
+    '- Record key role discussions, agreed consensus, execution milestones, and delivery metadata via `team-ctl` so OrcaWorld updates the live swimlane and consensus card.',
+    '',
     '## Team Roster (`team.json`)',
     '',
     '```json',

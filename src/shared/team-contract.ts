@@ -495,6 +495,12 @@ export interface OfferCreateBotResult {
   message?: string
 }
 
+export interface BotSoulSyncSummary {
+  syncedBots: string[]
+  cleanedBots: string[]
+  missingBots: string[]
+}
+
 export interface TeamRpcMap {
   'team.connect': {
     request: { clientId?: string }
@@ -509,8 +515,8 @@ export interface TeamRpcMap {
     response: { config: TeamWorkspaceConfig; exists: boolean; teamHome: string; migrated?: boolean }
   }
   'team.saveConfig': {
-    request: { config: TeamWorkspaceConfig | TeamConfigV1 }
-    response: { config: TeamWorkspaceConfig; savedAt: number }
+    request: { config: TeamWorkspaceConfig | TeamConfigV1; syncToBots?: boolean }
+    response: { config: TeamWorkspaceConfig; savedAt: number; botSync?: BotSoulSyncSummary }
   }
   'team.scanRepos': {
     request: { roots?: string[] }
