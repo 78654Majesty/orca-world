@@ -8678,7 +8678,6 @@ function groupDemandsForDashboard(demands) {
 }
 function resolveHistoryGroupExpanded(userCollapsed, ctx) {
   if (ctx.statusFilter === "delivered" || ctx.statusFilter === "idle" || ctx.query.trim().length > 0) return true;
-  if (ctx.needsYouCount === 0 && ctx.activeCount === 0) return true;
   if (userCollapsed !== null) return !userCollapsed;
   return true;
 }
@@ -10862,7 +10861,7 @@ function DemandWarRoom({
       activeCount: activeGroup.length,
       idleDeliveredCount: clearedGroup.length
     });
-    const forceFullHistory = showAllHistory || statusFilter === "delivered" || statusFilter === "idle" || query.trim().length > 0 || needsGroup.length === 0 && activeGroup.length === 0;
+    const forceFullHistory = showAllHistory || statusFilter === "delivered" || statusFilter === "idle" || query.trim().length > 0;
     const fullHistoryTree = buildHistoryOwnershipTree(clearedGroup, config, lang);
     const visibleHistoryTree = (() => {
       if (forceFullHistory || clearedGroup.length <= DEFAULT_VISIBLE_HISTORY_ROWS) {

@@ -675,7 +675,6 @@ export function resolveHistoryGroupExpanded(
   }
 ): boolean {
   if (ctx.statusFilter === 'delivered' || ctx.statusFilter === 'idle' || ctx.query.trim().length > 0) return true
-  if (ctx.needsYouCount === 0 && ctx.activeCount === 0) return true
   if (userCollapsed !== null) return !userCollapsed
   return true
 }

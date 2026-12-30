@@ -280,8 +280,7 @@ export function DemandWarRoom({
       showAllHistory ||
       statusFilter === 'delivered' ||
       statusFilter === 'idle' ||
-      query.trim().length > 0 ||
-      (needsGroup.length === 0 && activeGroup.length === 0)
+      query.trim().length > 0
 
     const fullHistoryTree = buildHistoryOwnershipTree(clearedGroup, config, lang)
 

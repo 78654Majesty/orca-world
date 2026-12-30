@@ -1008,6 +1008,16 @@ describe('Team UI Client & View Helpers', () => {
       false
     )
     assert.equal(
+      resolveHistoryGroupExpanded(true, {
+        statusFilter: 'all',
+        query: '',
+        needsYouCount: 0,
+        activeCount: 0,
+        idleDeliveredCount: 17
+      }),
+      false
+    )
+    assert.equal(
       resolveHistoryGroupExpanded(false, {
         statusFilter: 'all',
         query: '',
