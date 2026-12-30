@@ -1660,23 +1660,23 @@ function isMachineId(raw?: string | null): boolean {
 
 const ROLE_FAMILY_PATTERNS: readonly { roleNameRe: RegExp; textRe: RegExp }[] = [
   {
-    roleNameRe: /产品|pm|product/i,
-    textRe: /产品|需求分析|交互|原型|prd|product|ux|ui/i
+    roleNameRe: /产品|\bpm\b|product/i,
+    textRe: /产品|需求分析|交互|原型|\bprd\b|product|\bux\b|\bui\b/i
   },
   {
-    roleNameRe: /研发|开发|架构|后端|前端|dev|eng|cto|backend|frontend/i,
+    roleNameRe: /研发|开发|架构|后端|前端|\bdev\b|engineer|\bcto\b|backend|frontend/i,
     textRe: /研发|架构|开发|后端|前端|接口|代码|重构|实现|architecture|backend|frontend|engineer|implement|code|\bdev\b/i
   },
   {
-    roleNameRe: /测试|质量|qa|test/i,
+    roleNameRe: /测试|质量|\bqa\b|\btest\b/i,
     textRe: /测试|回归|验收|用例|压测|pytest|unittest|\bqa\b|\btest\b|verify/i
   },
   {
-    roleNameRe: /安全|风控|sec|security|risk/i,
+    roleNameRe: /安全|风控|\bsec\b|security|risk/i,
     textRe: /安全|注入|渗透|合规|审计|风控|security|audit|risk|injection/i
   },
   {
-    roleNameRe: /数据|回测|策略|盘面|data|quant|backtest/i,
+    roleNameRe: /数据|回测|策略|盘面|\bdata\b|quant|backtest/i,
     textRe: /数据|采集|行情|回测|因子|策略|quant|backtest|market/i
   }
 ]
@@ -1734,11 +1734,13 @@ export function resolveDispatchRoleAttribution(
       }) ?? null
   }
 
-  // 3. Semantic role-family fallback (e.g. "架构调研" -> squad role "研发")
+  // 3. Semantic role-family fallback (match role name first, then responsibility; never random role-* IDs)
   if (!matchedRole && combined && roles.length > 0) {
     for (const fam of ROLE_FAMILY_PATTERNS) {
       if (!fam.textRe.test(combined)) continue
-      const candidate = roles.find((r) => fam.roleNameRe.test(`${r.name} ${r.id} ${r.responsibility}`))
+      const candidate =
+        roles.find((r) => fam.roleNameRe.test(r.name)) ??
+        roles.find((r) => fam.roleNameRe.test(r.responsibility))
       if (candidate) {
         matchedRole = candidate
         break

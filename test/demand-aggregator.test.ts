@@ -1310,8 +1310,8 @@ describe('DemandAggregator', () => {
       description: '航旅多角色团队',
       leadRole: { name: '团队总控', botName: 'Agent项目负责人', responsibility: '总控' },
       roles: [
-        { id: 'role-pm', name: '产品', responsibility: '产品方案', order: 1, bindingMode: 'virtual-worker' as const, boundBotName: null, repos: [] },
-        { id: 'role-dev', name: '研发', responsibility: '系统架构与开发', order: 2, bindingMode: 'virtual-worker' as const, boundBotName: null, repos: [] },
+        { id: 'role-1dev', name: '产品', responsibility: '产品方案', order: 1, bindingMode: 'virtual-worker' as const, boundBotName: null, repos: [] },
+        { id: 'role-2n10', name: '研发', responsibility: '系统架构与开发', order: 2, bindingMode: 'virtual-worker' as const, boundBotName: null, repos: [] },
         { id: 'role-qa', name: '测试', responsibility: '测试验收', order: 3, bindingMode: 'existing-bot' as const, boundBotName: 'QABot', repos: [] },
         { id: 'role-sec', name: '安全', responsibility: 'AI安全防注入', order: 4, bindingMode: 'virtual-worker' as const, boundBotName: null, repos: [] }
       ]
