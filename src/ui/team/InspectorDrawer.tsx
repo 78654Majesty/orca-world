@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { DemandSnapshot, FileDiffResponse } from '../../shared/team-contract.ts'
-import { formatRelativeTime, useI18n } from './i18n.ts'
+import type { DemandSnapshot, DiscussionEntry, FileDiffResponse } from '../../shared/team-contract.ts'
+import { formatExactTime, formatFullTimestamp, useI18n } from './i18n.ts'
+import { RichMarkdown } from './RichMarkdown.tsx'
 import {
   applyNeedsYouResponse,
   demandStatusBadge,
@@ -70,6 +71,9 @@ export function InspectorDrawer({
   const [statusBusy, setStatusBusy] = useState(false)
   const [actionNotice, setActionNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null)
   const [consensusOpen, setConsensusOpen] = useState(true)
+  const [expandedMsgIds, setExpandedMsgIds] = useState<Set<string>>(() => new Set())
+  const [readerEntry, setReaderEntry] = useState<DiscussionEntry | null>(null)
+  const [copiedReader, setCopiedReader] = useState(false)
 
   useEffect(() => {
     setTab(target.tab)
@@ -91,7 +95,19 @@ export function InspectorDrawer({
     })
     setShowReworkBox(false)
     setReworkNote('')
+    setExpandedMsgIds(new Set())
+    setReaderEntry(null)
+    setCopiedReader(false)
   }, [demand.brief.id])
+
+  useEffect(() => {
+    if (!readerEntry) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setReaderEntry(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [readerEntry])
 
   // Reset selected quick option when live question prompt or version changes (keep typed comment intact)
   const questionPromptKey = demand.brief.question?.prompt ?? ''
@@ -296,6 +312,54 @@ export function InspectorDrawer({
     setDiffData(res.result)
   }
 
+  const handleOpenAttachment = async (absPath: string) => {
+    const res = await client.request('editor.openFile', { path: absPath })
+    const fileName = absPath.split(/[\\/]/).pop() || absPath
+    if (!res.ok) {
+      setActionNotice({ kind: 'warn', text: t('drawer.openFileFailed', { message: res.error.message }) })
+    } else if (!res.result.opened) {
+      setActionNotice({
+        kind: 'warn',
+        text: t('drawer.openFileUnavailable', { reason: res.result.reason ?? 'editor.open unavailable' })
+      })
+    } else {
+      setActionNotice({ kind: 'ok', text: t('drawer.openFileOk', { path: fileName }) })
+    }
+  }
+
+  const handleOpenChat = async (botName: string, chatId: string) => {
+    const res = await client.request('team.openChat', { botName, chatId })
+    if (!res.ok) {
+      setActionNotice({ kind: 'warn', text: t('drawer.openChatFailed', { reason: res.error.message }) })
+    } else if (!res.result.opened) {
+      setActionNotice({
+        kind: 'warn',
+        text: t('drawer.openChatFailed', { reason: res.result.reason ?? 'openChat unavailable' })
+      })
+    } else {
+      setActionNotice({ kind: 'ok', text: t('drawer.openChatOk', { bot: botName }) })
+    }
+  }
+
+  const handleCopyReader = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedReader(true)
+      setTimeout(() => setCopiedReader(false), 1800)
+    } catch {
+      // ignore clipboard errors in restricted frames
+    }
+  }
+
+  const toggleExpandMsg = (id: string) => {
+    setExpandedMsgIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
   const handleOpenInOrca = async (filePath: string) => {
     const repoRoot = delivery?.worktreePath || delivery?.repoPath || gitSummary?.worktreePath || gitSummary?.repoPath
     if (!repoRoot) return
@@ -406,7 +470,7 @@ export function InspectorDrawer({
                 {brief.teamName ? <span className="tw-badge">{brief.teamName}</span> : null}
                 {detailLoading ? <span className="tw-shimmer-pill">{t('notice.loadingDetail')}</span> : null}
                 <span className="tw-muted" style={{ fontSize: 11 }}>
-                  {formatRelativeTime(brief.updatedAt, lang)}
+                  <span title={formatFullTimestamp(brief.updatedAt)}>{formatExactTime(brief.updatedAt)}</span>
                 </span>
               </div>
             </div>
@@ -676,6 +740,12 @@ export function InspectorDrawer({
                     const speaker = humanizeActorLabel(entry.role, entry.author, lang)
                     const roleColor = isOwner ? 'owner' : resolveRoleColorToken(speaker, entry.role)
                     const avatarTag = deriveChatAvatarTag(speaker, isOwner, lang)
+                    const displayContent = entry.content.trim()
+                    const isLong = displayContent.length > 260 || displayContent.split('\n').length > 5
+                    const isExpanded = expandedMsgIds.has(entry.id)
+                    const attachments = entry.attachments ?? []
+                    const targetBot = entry.botName || (brief.source !== 'orca-workspace' ? brief.leadBot : '')
+                    const canOpenChat = Boolean(entry.chatId && targetBot)
                     return (
                       <div
                         key={entry.id}
@@ -691,10 +761,71 @@ export function InspectorDrawer({
                           <div className="tw-im-meta">
                             <span className={`tw-im-speaker role-${roleColor}`}>{speaker}</span>
                             <span className="tw-badge tw-im-phase">{phaseLabel(entry.phase)}</span>
-                            <span className="tw-im-time">{formatRelativeTime(entry.ts, lang)}</span>
+                            <span className="tw-im-time" title={formatFullTimestamp(entry.ts)}>
+                              {formatExactTime(entry.ts)}
+                            </span>
+                            {canOpenChat ? (
+                              <button
+                                type="button"
+                                className="tw-im-link-btn"
+                                onClick={() => void handleOpenChat(targetBot, entry.chatId!)}
+                              >
+                                {t('drawer.openChatBtn')}
+                              </button>
+                            ) : null}
                           </div>
                           <div className={`tw-im-bubble ${isOwner ? 'owner' : `role-${roleColor}`}`}>
-                            <div className="tw-bubble-text">{humanizeText(entry.content)}</div>
+                            {displayContent ? (
+                              <div className={`tw-im-body ${isLong && !isExpanded ? 'clamped' : ''}`}>
+                                <RichMarkdown content={displayContent} />
+                              </div>
+                            ) : null}
+
+                            {attachments.length > 0 ? (
+                              <div className="tw-attach-row">
+                                {attachments.map((attPath) => {
+                                  const fileName = attPath.split(/[\\/]/).pop() || attPath
+                                  return (
+                                    <button
+                                      key={attPath}
+                                      type="button"
+                                      className="tw-attach-chip"
+                                      title={`${t('drawer.openDocTitle')}: ${attPath}`}
+                                      onClick={() => void handleOpenAttachment(attPath)}
+                                    >
+                                      <span>📄</span>
+                                      <span>{fileName} ↗</span>
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            ) : null}
+
+                            {isLong || attachments.length > 0 ? (
+                              <div className="tw-im-actions">
+                                {isLong ? (
+                                  <button
+                                    type="button"
+                                    className="tw-im-link-btn"
+                                    onClick={() => toggleExpandMsg(entry.id)}
+                                  >
+                                    {isExpanded ? t('drawer.collapseMsg') : t('drawer.expandMsg')}
+                                  </button>
+                                ) : null}
+                                {displayContent ? (
+                                  <button
+                                    type="button"
+                                    className="tw-im-link-btn"
+                                    onClick={() => {
+                                      setCopiedReader(false)
+                                      setReaderEntry(entry)
+                                    }}
+                                  >
+                                    {t('drawer.readFullBtn')}
+                                  </button>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </div>
                         </div>
 
@@ -730,8 +861,8 @@ export function InspectorDrawer({
                           {cleanTag ? <span className="tw-badge">{cleanTag}</span> : null}
                         </div>
                         <div className="tw-row" style={{ gap: 5 }}>
-                          <span className="tw-muted" style={{ fontSize: 11 }}>
-                            {formatRelativeTime(item.ts, lang)}
+                          <span className="tw-muted" style={{ fontSize: 11 }} title={formatFullTimestamp(item.ts)}>
+                            {formatExactTime(item.ts)}
                           </span>
                           {typeof item.exitCode === 'number' ? (
                             <span className={`tw-badge ${item.exitCode === 0 ? 'tw-badge-spruce' : 'tw-badge-terracotta'}`}>
@@ -1041,6 +1172,76 @@ export function InspectorDrawer({
             )}
           </div>
         ) : null}
+
+      {readerEntry ? (
+        <div
+          className="tw-md-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setReaderEntry(null)}
+        >
+          <div className="tw-md-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="tw-md-modal-head">
+              <div className="tw-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 13 }}>
+                  {humanizeActorLabel(readerEntry.role, readerEntry.author, lang)}
+                </strong>
+                <span className="tw-badge">{phaseLabel(readerEntry.phase)}</span>
+                <span className="tw-muted tw-mono" style={{ fontSize: 11 }}>
+                  {formatFullTimestamp(readerEntry.ts)}
+                </span>
+              </div>
+              <div className="tw-row" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className="tw-btn tw-btn-sm"
+                  onClick={() => void handleCopyReader(readerEntry.content)}
+                >
+                  {copiedReader ? t('drawer.copiedMarkdown') : t('drawer.copyMarkdownBtn')}
+                </button>
+                {readerEntry.chatId && (readerEntry.botName || brief.leadBot) ? (
+                  <button
+                    type="button"
+                    className="tw-btn tw-btn-sm"
+                    onClick={() => void handleOpenChat(readerEntry.botName || brief.leadBot, readerEntry.chatId!)}
+                  >
+                    {t('drawer.openChatBtn')}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="tw-btn tw-btn-ghost tw-btn-sm"
+                  onClick={() => setReaderEntry(null)}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div className="tw-md-modal-body">
+              {readerEntry.attachments && readerEntry.attachments.length > 0 ? (
+                <div className="tw-attach-row" style={{ marginTop: 0, marginBottom: 12 }}>
+                  {readerEntry.attachments.map((attPath) => {
+                    const fileName = attPath.split(/[\\/]/).pop() || attPath
+                    return (
+                      <button
+                        key={attPath}
+                        type="button"
+                        className="tw-attach-chip"
+                        title={attPath}
+                        onClick={() => void handleOpenAttachment(attPath)}
+                      >
+                        <span>📄</span>
+                        <span>{fileName} ↗</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
+              <RichMarkdown content={readerEntry.content} />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </aside>
   )
 }

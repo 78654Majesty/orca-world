@@ -1,6 +1,6 @@
 {
   "name": "orca-world",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "description": "OrcaWorld (Orca世界) — 8-bit retro pixel AI Agent Party & Multi-Team Orchestration Workbench plugin for Orca",
   "keywords": [

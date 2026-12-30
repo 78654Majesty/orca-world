@@ -13,10 +13,12 @@ import {
 } from '../src/shared/team-contract.ts'
 import {
   DemandAggregator,
+  extractAttachmentPaths,
   extractLatestPendingQuestion,
   fitSnapshotBudget,
   normalizeQuestion,
-  resolveDispatchRoleAttribution
+  resolveDispatchRoleAttribution,
+  sanitizeMarkdownContent
 } from '../src/worker/team/demand-aggregator.ts'
 import type { ExecRunner } from '../src/worker/team/exec-limiter.ts'
 import type { GitVerifier } from '../src/worker/team/git-verifier.ts'
@@ -1350,5 +1352,131 @@ describe('DemandAggregator', () => {
     )
     assert.equal(custom.role, '风控')
     assert.equal(custom.author, '风控 · Claude Worker')
+  })
+
+  it('preserves full Markdown, extracts @"..." attachments, recognizes [Owner] quotes, and merges local owner item notes', async () => {
+    const rawMd =
+      '## 最终定稿方案\n\n- **架构**：并行双轨\n- `Session` 映射层\n\n@"/Users/test/hanglv-multi-airline-design.md"\n'
+    const sanitized = sanitizeMarkdownContent(rawMd)
+    assert.ok(sanitized.includes('## 最终定稿方案'))
+    assert.ok(sanitized.includes('\n- **架构**：并行双轨'))
+    const parsed = extractAttachmentPaths(sanitized)
+    assert.deepEqual(parsed.attachments, ['/Users/test/hanglv-multi-airline-design.md'])
+    assert.equal(parsed.text.includes('@"'), false)
+    assert.ok(parsed.text.includes('## 最终定稿方案'))
+
+    await withTempDir(async (dir) => {
+      const home = join(dir, 'orca-team')
+      await mkdir(join(home, 'item-notes'), { recursive: true })
+      await writeFile(
+        join(home, 'item-notes', 'uid-item-99.jsonl'),
+        JSON.stringify({
+          id: 'owner-note-1',
+          ts: 1500,
+          role: 'owner',
+          author: '你',
+          phase: 'decision',
+          content: 'Selected option: 确认双轨并行',
+          botName: 'Agent项目负责人'
+        }) + '\n',
+        'utf8'
+      )
+
+      const configMgr = new TeamConfigMgr({ teamHome: home })
+      const fakeExec: ExecRunner = async (_file, args) => {
+        if (args[0] === 'bot' && args[1] === 'list') {
+          return { exitCode: 0, stderr: '', stdout: JSON.stringify({ ok: true, result: { bots: [{ id: 'b1', name: 'Agent项目负责人' }] } }) }
+        }
+        if (args[0] === 'bot' && args[1] === 'item' && args[2] === 'list') {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout: JSON.stringify({
+              ok: true,
+              result: {
+                items: [
+                  {
+                    uid: 'uid-item-99',
+                    number: 99,
+                    title: '多航司架构定稿',
+                    status: 'in_progress',
+                    version: 3,
+                    owner: { name: 'Agent项目负责人' },
+                    chat: { id: 'chat-home-99', kind: 'home', title: 'Home' },
+                    links: [],
+                    createdAt: 1000,
+                    updatedAt: 2000
+                  }
+                ]
+              }
+            })
+          }
+        }
+        if (args[0] === 'bot' && args[1] === 'item' && args[2] === 'show') {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout: JSON.stringify({
+              ok: true,
+              result: {
+                item: {
+                  uid: 'uid-item-99',
+                  number: 99,
+                  title: '多航司架构定稿',
+                  status: 'in_progress',
+                  version: 3,
+                  owner: { name: 'Agent项目负责人' },
+                  chat: { id: 'chat-home-99', kind: 'home', title: 'Home' }
+                },
+                events: [
+                  {
+                    id: 'e1',
+                    kind: 'commented',
+                    actor: { kind: 'bot', botId: 'b1', chatId: 'chat-home-99' },
+                    data: { text: '[Owner] 东航 /chat 是独立 Agent，应该并行调用' },
+                    at: 1200
+                  },
+                  {
+                    id: 'e2',
+                    kind: 'commented',
+                    actor: { kind: 'bot', botId: 'b1', chatId: 'chat-home-99' },
+                    data: { text: rawMd },
+                    at: 1800
+                  }
+                ]
+              }
+            })
+          }
+        }
+        return { exitCode: 0, stderr: '', stdout: JSON.stringify({ ok: true, result: { items: [], worktrees: [], workers: [], messages: [] } }) }
+      }
+
+      const agg = new DemandAggregator({
+        teamHome: home,
+        configMgr,
+        gitVerifier: makeFakeGitVerifier(),
+        cliPath: '/usr/local/bin/orca',
+        exec: fakeExec,
+        watchFactory: () => new FakeWatcher() as unknown as FSWatcher
+      })
+
+      await agg.refresh({ broadcastIfChanged: false })
+      const det = await agg.getDetail('item-99')
+      const ownerQuote = det.demand.discussions.find((d) => d.content.includes('东航 /chat 是独立 Agent'))
+      assert.ok(ownerQuote)
+      assert.equal(ownerQuote.role, 'owner')
+      assert.equal(ownerQuote.author, '你')
+      assert.equal(ownerQuote.chatId, 'chat-home-99')
+
+      const localNote = det.demand.discussions.find((d) => d.id === 'owner-note-1')
+      assert.ok(localNote && localNote.role === 'owner')
+
+      const finalPlan = det.demand.discussions.find((d) => d.content.includes('## 最终定稿方案'))
+      assert.ok(finalPlan)
+      assert.deepEqual(finalPlan.attachments, ['/Users/test/hanglv-multi-airline-design.md'])
+      assert.equal(finalPlan.chatId, 'chat-home-99')
+
+      agg.stop()
+    })
   })
 })

@@ -3505,6 +3505,7 @@ var TEAM_RPC_METHODS = [
   "team.scanRepos",
   "team.offerCreateBot",
   "team.openWorkspace",
+  "team.openChat",
   "demands.snapshot",
   "demands.getDetail",
   "demands.create",
@@ -4987,6 +4988,7 @@ function renderBotSoulManagedBlock(botName, assignments, teamHome) {
   lines.push("### \u5C0F\u961F\u534F\u4F5C\u7EA6\u5B9A");
   lines.push("- `virtual-worker` \u89D2\u8272\u662F\u8F7B\u91CF\u6309\u9700\u5206\u5DE5\uFF08\u4E0D\u4F1A\u51FA\u73B0\u5728 `orca bot list` \u7684\u5E38\u9A7B\u5217\u8868\u91CC\uFF09\uFF1B\u9700\u8981\u5E76\u884C\u843D\u5730\u65F6\u7531\u603B\u63A7\u6309\u9700\u901A\u8FC7 `orca orchestration worker-start` \u6D3E\u53D1 Worker\uFF0C\u6216\u5728\u65B9\u6848\u9636\u6BB5\u6309\u89D2\u8272\u89C6\u89D2\u9010\u4E00\u8BC4\u5BA1\u3002");
   lines.push("- **\u6D3E\u53D1\u6807\u9898\u89C4\u8303\uFF08\u91CD\u8981\uFF09**\uFF1A\u4F7F\u7528 `orca orchestration worker-start` \u6D3E\u53D1\u865A\u62DF\u89D2\u8272\u4EFB\u52A1\u65F6\uFF0C\u6807\u9898**\u5FC5\u987B\u4EE5 `[\u89D2\u8272\u540D]` \u5F00\u5934**\uFF08\u4F8B\u5982 `[\u4EA7\u54C1] ...`\u3001`[\u7814\u53D1] ...`\u3001`[\u6D4B\u8BD5] ...`\u3001`[\u5B89\u5168] ...`\uFF09\uFF0C\u4EE5\u4FBF OrcaWorld \u7CBE\u786E\u5C06\u6267\u884C\u8FDB\u5C55\u4E0E\u62A5\u544A\u5F52\u5C5E\u5230\u5BF9\u5E94\u89D2\u8272\u6CF3\u9053\u3002");
+  lines.push("- **\u4E3B\u4EBA\u53D1\u8A00\u7559\u75D5\u89C4\u8303**\uFF1A\u5F53\u4E3B\u4EBA\u5728\u804A\u5929\u4E2D\u63D0\u51FA\u65B0\u9700\u6C42\u3001\u62CD\u677F\u51B3\u7B56\u6216\u53CD\u9A73\u610F\u89C1\u65F6\uFF0C\u603B\u63A7\u5411 Item \u5199\u5165\u8BC4\u8BBA\u65F6\u5148\u5355\u72EC\u7528 `[Owner] <\u4E3B\u4EBA\u6838\u5FC3\u539F\u8BDD>` \u8BB0\u5F55\u4E00\u6761\uFF08\u4E0D\u5939\u5E26\u7B2C\u4E09\u4EBA\u79F0\u8F6C\u8FF0\uFF09\uFF0C\u518D\u53E6\u8D77\u4E00\u6761\u5199\u603B\u63A7\u7684\u5206\u6790\u4E0E\u6267\u884C\u8BA1\u5212\uFF0C\u4EE5\u4FBF\u5728 OrcaWorld \u7FA4\u804A\u53F3\u4FA7\u51C6\u786E\u5C55\u793A\u4E3B\u4EBA\u53D1\u8A00\u3002");
   lines.push("- \u89D2\u8272\u672A\u5355\u72EC\u52FE\u9009\u4ED3\u5E93\u65F6\uFF0C\u9ED8\u8BA4\u7EE7\u627F\u6240\u5C5E\u5C0F\u961F\u5DF2\u7ED1\u5B9A\u7684\u5168\u90E8\u9879\u76EE\u4ED3\u5E93\u3002");
   lines.push("- \u65E0\u8BBA\u662F\u76F4\u63A5\u79C1\u804A\u8FD8\u662F\u901A\u8FC7 OrcaWorld \u53D1\u8D77\u9700\u6C42\uFF0C\u9047\u5230\u590D\u6742\u4EA4\u4ED8\u4EFB\u52A1\u65F6\u4F18\u5148\u62C6\u89E3\u5206\u5DE5\u3001\u660E\u786E\u9A8C\u6536\u6807\u51C6\uFF0C\u5E76\u5728\u5173\u952E\u8282\u70B9\u901A\u8FC7 Orca Item / Needs You \u8BF7\u4E3B\u4EBA\u62CD\u677F\u3002");
   lines.push(BOT_SOUL_SYNC_END);
@@ -5264,13 +5266,27 @@ var DemandAggregator = class {
         const { config } = await this.configMgr.loadConfig();
         const matchedTeam = (enriched.brief.teamId ? config.teams.find((t) => t.id === enriched.brief.teamId) : null) ?? findStrictTeamForBot(config.teams, item?.owner?.name || item?.assignee?.name || enriched.brief.leadBot || "");
         const extracted = extractItemDetailRecords(item, events, enriched.brief, matchedTeam);
+        const localItemNotes = await this.readItemOwnerNotes(enriched.brief.itemUid, enriched.brief.itemNumber);
         if (enriched.brief.source === "orca-bot") {
-          if (extracted.discussions.length > 0) enriched.discussions = extracted.discussions;
+          if (extracted.discussions.length > 0 || localItemNotes.length > 0) {
+            const seenIds = /* @__PURE__ */ new Set();
+            const combined = [];
+            for (const d of [...extracted.discussions, ...localItemNotes]) {
+              if (seenIds.has(d.id)) continue;
+              seenIds.add(d.id);
+              combined.push(d);
+            }
+            combined.sort((a, b) => a.ts - b.ts);
+            enriched.discussions = combined;
+          }
           if (extracted.workLedger.length > 0) enriched.workLedger = extracted.workLedger;
         } else {
           const existingDiscIds = new Set(enriched.discussions.map((d) => d.id));
-          for (const d of extracted.discussions) {
-            if (!existingDiscIds.has(d.id)) enriched.discussions.push(d);
+          for (const d of [...extracted.discussions, ...localItemNotes]) {
+            if (!existingDiscIds.has(d.id)) {
+              existingDiscIds.add(d.id);
+              enriched.discussions.push(d);
+            }
           }
           const existingLedgerIds = new Set(enriched.workLedger.map((w) => w.id));
           for (const w of extracted.workLedger) {
@@ -6046,6 +6062,24 @@ var DemandAggregator = class {
     if (!latestItem && allEvents.length === 0) return null;
     return { item: latestItem, events: allEvents };
   }
+  async readItemOwnerNotes(itemUid, itemNumber) {
+    const keys = [];
+    if (itemUid?.trim()) keys.push(itemUid.trim().replace(/[^A-Za-z0-9._-]/g, "_"));
+    if (typeof itemNumber === "number" && Number.isInteger(itemNumber) && itemNumber > 0) {
+      keys.push(`item-${itemNumber}`);
+    }
+    const out = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const k of keys) {
+      const rows = await readJsonlSafe(join13(this.getTeamHome(), "item-notes", `${k}.jsonl`));
+      for (const r of rows) {
+        if (!r?.id || seen.has(r.id)) continue;
+        seen.add(r.id);
+        out.push(r);
+      }
+    }
+    return out;
+  }
   updateStatusBar(activeCount, needsYouCount) {
     if (!this.host || !this.host.has("statusBar.update")) return;
     const tone = needsYouCount > 0 ? "warning" : activeCount > 0 ? "success" : "neutral";
@@ -6522,24 +6556,33 @@ function buildBotChatDemand(chat, botName, botWs, liveAgent, teams) {
   const teamName = matchedTeam?.name ?? botName;
   const rawAgentType = liveAgent?.agentType?.trim() || "";
   const discussions = [];
+  const chatId = chat.id?.trim() || void 0;
   if (lastAsked) {
+    const parsedAsked = extractAttachmentPaths(sanitizeMarkdownContent(lastAsked, 4e3));
     discussions.push({
       id: `${id}-asked`,
       ts: createdAt,
       role: "owner",
       author: "\u4F60",
       phase: "brief",
-      content: cleanSummaryText(lastAsked, 400)
+      content: parsedAsked.text || cleanSummaryText(lastAsked, 400),
+      ...chatId ? { chatId } : {},
+      botName,
+      ...parsedAsked.attachments.length > 0 ? { attachments: parsedAsked.attachments } : {}
     });
   }
   if (lastSaid) {
+    const parsedSaid = extractAttachmentPaths(sanitizeMarkdownContent(lastSaid, 8e3));
     discussions.push({
       id: `${id}-said`,
       ts: updatedAt,
       role: botName,
       author: botName,
       phase: status === "delivered" ? "decision" : "discuss",
-      content: cleanSummaryText(lastSaid, 600)
+      content: parsedSaid.text || cleanSummaryText(lastSaid, 600),
+      ...chatId ? { chatId } : {},
+      botName,
+      ...parsedSaid.attachments.length > 0 ? { attachments: parsedSaid.attachments } : {}
     });
   }
   const latestSummary = cleanSummaryText(lastSaid || lastAsked || title, 160);
@@ -6671,8 +6714,28 @@ function buildWorkspaceDemand(ws) {
     gitSummary: null
   };
 }
+function extractAttachmentPaths(raw) {
+  const attachments = [];
+  const seen = /* @__PURE__ */ new Set();
+  const text = raw.replace(/@"([^"\r\n]+)"/g, (_match, filePath) => {
+    const cleaned = filePath.trim();
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      attachments.push(cleaned);
+    }
+    return "";
+  }).replace(/\n{3,}/g, "\n\n").trim();
+  return { text, attachments };
+}
+function sanitizeMarkdownContent(raw, maxLen = 16e3) {
+  const cleaned = raw.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::\S+/gi, "").replace(/\borca_session_id:[0-9a-f-]+\b/gi, "").replace(/\b(?:ctx|task|structworker)_[A-Za-z0-9_-]+\b/gi, "").replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return cleaned.slice(0, maxLen) + "\n\u2026";
+}
+var OWNER_PREFIX_RE = /^(?:\[(?:owner|主人|老板)\]|【(?:owner|主人|老板)】)\s*/i;
 function extractItemDetailRecords(item, events, brief, team = null) {
   const ownerName = item?.owner?.name || item?.assignee?.name || brief.leadBot || "Bot";
+  const fallbackChatId = item?.chat?.id?.trim() || void 0;
   const discussions = [];
   const workLedger = [];
   const resolveEventActor = (actor) => {
@@ -6688,44 +6751,60 @@ function extractItemDetailRecords(item, events, brief, team = null) {
     const evId = ev.id || `ev-${idx}`;
     const ts = typeof ev.at === "number" ? ev.at : brief.updatedAt;
     const actor = resolveEventActor(ev.actor);
+    const evChatId = ev.actor?.chatId?.trim() || fallbackChatId;
     const kind = (ev.kind || "").toLowerCase();
     if (kind === "made") {
-      const content = cleanSummaryText(ev.data?.doneMeans || ev.data?.description || ev.data?.title || brief.title, 800);
-      if (content) {
+      const rawText = sanitizeMarkdownContent(ev.data?.doneMeans || ev.data?.description || ev.data?.title || brief.title, 16e3);
+      const { text, attachments } = extractAttachmentPaths(rawText);
+      if (text || attachments.length > 0) {
         discussions.push({
           id: `${brief.id}-${evId}`,
           ts,
           role: actor,
           author: actor,
           phase: "brief",
-          content
+          content: text || brief.title,
+          ...evChatId ? { chatId: evChatId } : {},
+          botName: ownerName,
+          ...attachments.length > 0 ? { attachments } : {}
         });
       }
     } else if (kind === "commented" || kind === "comment") {
-      const content = cleanSummaryText(ev.data?.text || ev.data?.note || "", 1200);
-      if (content) {
+      const rawComment = sanitizeMarkdownContent(ev.data?.text || ev.data?.note || "", 16e3);
+      const isOwnerReply = Boolean(ev.data?.answers) || OWNER_PREFIX_RE.test(rawComment);
+      const stripped = isOwnerReply ? rawComment.replace(OWNER_PREFIX_RE, "").trim() : rawComment;
+      const { text, attachments } = extractAttachmentPaths(stripped);
+      if (text || attachments.length > 0) {
         discussions.push({
           id: `${brief.id}-${evId}`,
           ts,
-          role: actor,
-          author: actor,
-          phase: "discuss",
-          content
+          role: isOwnerReply ? "owner" : actor,
+          author: isOwnerReply ? "\u4F60" : actor,
+          phase: isOwnerReply ? "decision" : "discuss",
+          content: text,
+          ...evChatId ? { chatId: evChatId } : {},
+          botName: ownerName,
+          ...attachments.length > 0 ? { attachments } : {}
         });
       }
     } else if (kind === "answered" || kind === "asked" || kind === "question") {
-      const content = cleanSummaryText(
-        [ev.data?.option ? `\u9009\u62E9\uFF1A${ev.data.option}` : "", ev.data?.text || ev.data?.prompt || ""].filter(Boolean).join(" \xB7 "),
-        800
+      const rawAns = sanitizeMarkdownContent(
+        [ev.data?.option ? `\u9009\u62E9\uFF1A${ev.data.option}` : "", ev.data?.text || ev.data?.prompt || ""].filter(Boolean).join("\n"),
+        16e3
       );
-      if (content) {
+      const { text, attachments } = extractAttachmentPaths(rawAns);
+      const isOwnerAns = kind === "answered" || ev.actor?.kind === "owner" || ev.actor?.kind === "user";
+      if (text || attachments.length > 0) {
         discussions.push({
           id: `${brief.id}-${evId}`,
           ts,
-          role: actor,
-          author: actor,
+          role: isOwnerAns ? "owner" : actor,
+          author: isOwnerAns ? "\u4F60" : actor,
           phase: "decision",
-          content
+          content: text,
+          ...evChatId ? { chatId: evChatId } : {},
+          botName: ownerName,
+          ...attachments.length > 0 ? { attachments } : {}
         });
       }
     } else if (kind === "status") {
@@ -6756,17 +6835,23 @@ function extractItemDetailRecords(item, events, brief, team = null) {
       ...attributed.executorTag ? { tag: attributed.executorTag } : {}
     });
     if (l.report?.body?.trim()) {
+      const rawReport = sanitizeMarkdownContent(
+        l.report.subject ? `### ${l.report.subject}
+
+${l.report.body}` : l.report.body,
+        16e3
+      );
+      const { text, attachments } = extractAttachmentPaths(rawReport);
       discussions.push({
         id: `${brief.id}-report-${idx}`,
         ts,
         role: attributed.role,
         author: attributed.author,
         phase: "decision",
-        content: cleanSummaryText(
-          l.report.subject ? `${l.report.subject}
-${l.report.body}` : l.report.body,
-          1e3
-        )
+        content: text,
+        ...fallbackChatId ? { chatId: fallbackChatId } : {},
+        botName: ownerName,
+        ...attachments.length > 0 ? { attachments } : {}
       });
     }
   }
@@ -7829,8 +7914,14 @@ var SafeActionGate = class {
         };
       }
       if (input.demandId && DEMAND_ID_RE.test(input.demandId)) {
-        await this.tryAppendDecision(input.demandId, "Owner", combinedText);
+        await this.tryAppendDecision(input.demandId, "\u4F60", combinedText);
       }
+      await this.tryAppendItemOwnerNote({
+        itemUid: input.itemUid,
+        itemNumber: input.itemNumber,
+        botName: targetBot,
+        content: combinedText
+      });
       this.onMutated();
       const okResult = {
         ok: true,
@@ -8013,6 +8104,21 @@ var SafeActionGate = class {
       message: extractCliErrorMessage(res, `Failed to create bot "${name}".`)
     };
   }
+  async openBotChat(input) {
+    const botName = typeof input.botName === "string" ? input.botName.trim() : "";
+    const chatId = typeof input.chatId === "string" ? input.chatId.trim() : "";
+    if (!botName || !chatId || /[\r\n\0]/.test(botName) || /[\r\n\0]/.test(chatId) || botName.length > 120 || chatId.length > 160) {
+      return { opened: false, reason: "Invalid botName or chatId." };
+    }
+    if (!this.cliPath) {
+      return { opened: false, reason: "orca CLI is not available." };
+    }
+    const res = await this.run(this.cliPath, ["bot", "chats", "open", chatId, "--bot", botName, "--focus", "--json"], {
+      timeoutMs: 8e3
+    });
+    if (res.exitCode === 0) return { opened: true };
+    return { opened: false, reason: extractCliErrorMessage(res, `Failed to open chat "${chatId}" for bot "${botName}".`) };
+  }
   async openFileInOrca(input) {
     const rawPath = typeof input.path === "string" ? input.path.trim() : "";
     if (!rawPath || rawPath.includes("\0")) {
@@ -8072,6 +8178,24 @@ var SafeActionGate = class {
       brief.updatedAt = ts;
       if (brief.status === "needs_you") brief.status = "developing";
       await writeJsonAtomic(briefPath, brief);
+    } catch {
+    }
+  }
+  async tryAppendItemOwnerNote(params) {
+    try {
+      const key = params.itemUid?.trim() ? params.itemUid.trim().replace(/[^A-Za-z0-9._-]/g, "_") : `item-${params.itemNumber}`;
+      const noteFile = join15(this.getTeamHome(), "item-notes", `${key}.jsonl`);
+      const ts = this.now();
+      const entry = {
+        id: makeEntryId("owner", ts),
+        ts,
+        role: "owner",
+        author: "\u4F60",
+        phase: "decision",
+        content: params.content,
+        botName: params.botName
+      };
+      await appendJsonl(noteFile, entry);
     } catch {
     }
   }
@@ -8343,6 +8467,12 @@ var TeamEngine = class {
           this.aggregator.touchActivity();
           const req = input;
           const opened = await this.openWorkspaceInOrca(req);
+          return { ok: true, result: opened };
+        }
+        case "team.openChat": {
+          this.aggregator.touchActivity();
+          const req = input;
+          const opened = await this.actionGate.openBotChat(req);
           return { ok: true, result: opened };
         }
         case "demands.snapshot": {

@@ -401,10 +401,16 @@ export class SafeActionGate {
         }
       }
 
-      // Mirror decision into local demand folder when linked
+      // Mirror decision into local demand folder when linked, AND persist into item-notes so native orca-bot items keep right-aligned owner bubbles
       if (input.demandId && DEMAND_ID_RE.test(input.demandId)) {
-        await this.tryAppendDecision(input.demandId, 'Owner', combinedText)
+        await this.tryAppendDecision(input.demandId, '你', combinedText)
       }
+      await this.tryAppendItemOwnerNote({
+        itemUid: input.itemUid,
+        itemNumber: input.itemNumber,
+        botName: targetBot,
+        content: combinedText
+      })
 
       this.onMutated()
       const okResult: RespondNeedsYouResult = {
@@ -616,6 +622,22 @@ export class SafeActionGate {
     }
   }
 
+  async openBotChat(input: { botName: string; chatId: string }): Promise<{ opened: boolean; reason?: string }> {
+    const botName = typeof input.botName === 'string' ? input.botName.trim() : ''
+    const chatId = typeof input.chatId === 'string' ? input.chatId.trim() : ''
+    if (!botName || !chatId || /[\r\n\0]/.test(botName) || /[\r\n\0]/.test(chatId) || botName.length > 120 || chatId.length > 160) {
+      return { opened: false, reason: 'Invalid botName or chatId.' }
+    }
+    if (!this.cliPath) {
+      return { opened: false, reason: 'orca CLI is not available.' }
+    }
+    const res = await this.run(this.cliPath, ['bot', 'chats', 'open', chatId, '--bot', botName, '--focus', '--json'], {
+      timeoutMs: 8000
+    })
+    if (res.exitCode === 0) return { opened: true }
+    return { opened: false, reason: extractCliErrorMessage(res, `Failed to open chat "${chatId}" for bot "${botName}".`) }
+  }
+
   async openFileInOrca(input: OpenFileInOrcaInput): Promise<{ opened: boolean; reason?: string }> {
     const rawPath = typeof input.path === 'string' ? input.path.trim() : ''
     if (!rawPath || rawPath.includes('\0')) {
@@ -685,6 +707,33 @@ export class SafeActionGate {
       await writeJsonAtomic(briefPath, brief)
     } catch {
       // Non-fatal if demand folder is synthetic/remote
+    }
+  }
+
+  private async tryAppendItemOwnerNote(params: {
+    itemUid?: string
+    itemNumber: number
+    botName: string
+    content: string
+  }): Promise<void> {
+    try {
+      const key = params.itemUid?.trim()
+        ? params.itemUid.trim().replace(/[^A-Za-z0-9._-]/g, '_')
+        : `item-${params.itemNumber}`
+      const noteFile = join(this.getTeamHome(), 'item-notes', `${key}.jsonl`)
+      const ts = this.now()
+      const entry: DiscussionEntry = {
+        id: makeEntryId('owner', ts),
+        ts,
+        role: 'owner',
+        author: '你',
+        phase: 'decision',
+        content: params.content,
+        botName: params.botName
+      }
+      await appendJsonl(noteFile, entry)
+    } catch {
+      // Non-fatal local note mirror
     }
   }
 }

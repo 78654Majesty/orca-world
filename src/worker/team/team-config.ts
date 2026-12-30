@@ -608,6 +608,7 @@ function renderBotSoulManagedBlock(botName: string, assignments: BotSoulAssignme
   lines.push('### 小队协作约定')
   lines.push('- `virtual-worker` 角色是轻量按需分工（不会出现在 `orca bot list` 的常驻列表里）；需要并行落地时由总控按需通过 `orca orchestration worker-start` 派发 Worker，或在方案阶段按角色视角逐一评审。')
   lines.push('- **派发标题规范（重要）**：使用 `orca orchestration worker-start` 派发虚拟角色任务时，标题**必须以 `[角色名]` 开头**（例如 `[产品] ...`、`[研发] ...`、`[测试] ...`、`[安全] ...`），以便 OrcaWorld 精确将执行进展与报告归属到对应角色泳道。')
+  lines.push('- **主人发言留痕规范**：当主人在聊天中提出新需求、拍板决策或反驳意见时，总控向 Item 写入评论时先单独用 `[Owner] <主人核心原话>` 记录一条（不夹带第三人称转述），再另起一条写总控的分析与执行计划，以便在 OrcaWorld 群聊右侧准确展示主人发言。')
   lines.push('- 角色未单独勾选仓库时，默认继承所属小队已绑定的全部项目仓库。')
   lines.push('- 无论是直接私聊还是通过 OrcaWorld 发起需求，遇到复杂交付任务时优先拆解分工、明确验收标准，并在关键节点通过 Orca Item / Needs You 请主人拍板。')
   lines.push(BOT_SOUL_SYNC_END)

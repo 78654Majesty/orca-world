@@ -221,6 +221,12 @@ export class TeamEngine {
           const opened = await this.openWorkspaceInOrca(req)
           return { ok: true, result: opened } as TeamRpcResponse<M>
         }
+        case 'team.openChat': {
+          this.aggregator.touchActivity()
+          const req = input as TeamRpcRequest<'team.openChat'>
+          const opened = await this.actionGate.openBotChat(req)
+          return { ok: true, result: opened } as TeamRpcResponse<M>
+        }
         case 'demands.snapshot': {
           const req = input as TeamRpcRequest<'demands.snapshot'>
           if (context?.transport !== 'http') {

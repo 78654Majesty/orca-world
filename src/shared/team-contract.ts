@@ -291,6 +291,9 @@ export interface DiscussionEntry {
   author: string
   phase: DiscussionPhase
   content: string
+  chatId?: string
+  botName?: string
+  attachments?: string[]
 }
 
 export interface ConsensusTask {
@@ -544,6 +547,10 @@ export interface TeamRpcMap {
     request: { workspaceId?: string; repoPath?: string }
     response: { opened: boolean; workspaceId?: string; reason?: string }
   }
+  'team.openChat': {
+    request: { botName: string; chatId: string }
+    response: { opened: boolean; reason?: string }
+  }
   'demands.create': {
     request: {
       title: string
@@ -657,6 +664,7 @@ export const TEAM_RPC_METHODS: readonly TeamRpcMethod[] = [
   'team.scanRepos',
   'team.offerCreateBot',
   'team.openWorkspace',
+  'team.openChat',
   'demands.snapshot',
   'demands.getDetail',
   'demands.create',

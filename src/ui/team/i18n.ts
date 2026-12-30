@@ -229,6 +229,15 @@ export const ZH_DICT = {
   'drawer.openFileFailed': '打开文件失败：{message}',
   'drawer.openFileUnavailable': '未能打开文件：{reason}',
   'drawer.openFileOk': '已在 Orca 编辑器中打开 {path}',
+  'drawer.expandMsg': '展开全文',
+  'drawer.collapseMsg': '收起',
+  'drawer.readFullBtn': '大屏阅读 ⤢',
+  'drawer.openChatBtn': '跳转对话 ↗',
+  'drawer.openChatOk': '已切到 {bot} 对应对话窗口',
+  'drawer.openChatFailed': '无法跳转对话：{reason}',
+  'drawer.copyMarkdownBtn': '复制全文',
+  'drawer.copiedMarkdown': '已复制',
+  'drawer.openDocTitle': '在 Orca 中打开文档',
   'drawer.demoReadonly': '示例需求为只读，无法执行验收或返修。',
   'drawer.actionFailed': '操作失败：{message}',
   'drawer.acceptedOk': '已确认验收归档（仅更新工作台状态，未执行 git commit/push）。',
@@ -591,6 +600,15 @@ export const EN_DICT: Record<I18nKey, string> = {
   'drawer.openFileFailed': 'Failed to open file: {message}',
   'drawer.openFileUnavailable': 'Unable to open file: {reason}',
   'drawer.openFileOk': 'Opened {path} in Orca editor',
+  'drawer.expandMsg': 'Show full',
+  'drawer.collapseMsg': 'Collapse',
+  'drawer.readFullBtn': 'Full View ⤢',
+  'drawer.openChatBtn': 'Open Chat ↗',
+  'drawer.openChatOk': 'Focused {bot} chat tab in Orca',
+  'drawer.openChatFailed': 'Could not open chat: {reason}',
+  'drawer.copyMarkdownBtn': 'Copy Markdown',
+  'drawer.copiedMarkdown': 'Copied',
+  'drawer.openDocTitle': 'Open document in Orca',
   'drawer.demoReadonly': 'Demo demand is read-only.',
   'drawer.actionFailed': 'Action failed: {message}',
   'drawer.acceptedOk': 'Accepted & archived (workbench state only; no git commit/push executed).',
@@ -749,6 +767,35 @@ export function formatRelativeTime(ts: number, lang: Lang, now = Date.now()): st
   const mm = String(d.getMonth() + 1).padStart(2, '0')
   const dd = String(d.getDate()).padStart(2, '0')
   return `${mm}-${dd}`
+}
+
+export function formatExactTime(ts: number, now = Date.now()): string {
+  if (!ts || !Number.isFinite(ts)) return '-'
+  const d = new Date(ts)
+  const cur = new Date(now)
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  const sameDay =
+    d.getFullYear() === cur.getFullYear() &&
+    d.getMonth() === cur.getMonth() &&
+    d.getDate() === cur.getDate()
+  if (sameDay) return `${hh}:${mi}`
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  if (d.getFullYear() === cur.getFullYear()) return `${mm}-${dd} ${hh}:${mi}`
+  return `${d.getFullYear()}-${mm}-${dd} ${hh}:${mi}`
+}
+
+export function formatFullTimestamp(ts: number): string {
+  if (!ts || !Number.isFinite(ts)) return '-'
+  const d = new Date(ts)
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  const ss = String(d.getSeconds()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`
 }
 
 export interface I18nContextValue {

@@ -7546,6 +7546,15 @@ var ZH_DICT = {
   "drawer.openFileFailed": "\u6253\u5F00\u6587\u4EF6\u5931\u8D25\uFF1A{message}",
   "drawer.openFileUnavailable": "\u672A\u80FD\u6253\u5F00\u6587\u4EF6\uFF1A{reason}",
   "drawer.openFileOk": "\u5DF2\u5728 Orca \u7F16\u8F91\u5668\u4E2D\u6253\u5F00 {path}",
+  "drawer.expandMsg": "\u5C55\u5F00\u5168\u6587",
+  "drawer.collapseMsg": "\u6536\u8D77",
+  "drawer.readFullBtn": "\u5927\u5C4F\u9605\u8BFB \u2922",
+  "drawer.openChatBtn": "\u8DF3\u8F6C\u5BF9\u8BDD \u2197",
+  "drawer.openChatOk": "\u5DF2\u5207\u5230 {bot} \u5BF9\u5E94\u5BF9\u8BDD\u7A97\u53E3",
+  "drawer.openChatFailed": "\u65E0\u6CD5\u8DF3\u8F6C\u5BF9\u8BDD\uFF1A{reason}",
+  "drawer.copyMarkdownBtn": "\u590D\u5236\u5168\u6587",
+  "drawer.copiedMarkdown": "\u5DF2\u590D\u5236",
+  "drawer.openDocTitle": "\u5728 Orca \u4E2D\u6253\u5F00\u6587\u6863",
   "drawer.demoReadonly": "\u793A\u4F8B\u9700\u6C42\u4E3A\u53EA\u8BFB\uFF0C\u65E0\u6CD5\u6267\u884C\u9A8C\u6536\u6216\u8FD4\u4FEE\u3002",
   "drawer.actionFailed": "\u64CD\u4F5C\u5931\u8D25\uFF1A{message}",
   "drawer.acceptedOk": "\u5DF2\u786E\u8BA4\u9A8C\u6536\u5F52\u6863\uFF08\u4EC5\u66F4\u65B0\u5DE5\u4F5C\u53F0\u72B6\u6001\uFF0C\u672A\u6267\u884C git commit/push\uFF09\u3002",
@@ -7894,6 +7903,15 @@ var EN_DICT = {
   "drawer.openFileFailed": "Failed to open file: {message}",
   "drawer.openFileUnavailable": "Unable to open file: {reason}",
   "drawer.openFileOk": "Opened {path} in Orca editor",
+  "drawer.expandMsg": "Show full",
+  "drawer.collapseMsg": "Collapse",
+  "drawer.readFullBtn": "Full View \u2922",
+  "drawer.openChatBtn": "Open Chat \u2197",
+  "drawer.openChatOk": "Focused {bot} chat tab in Orca",
+  "drawer.openChatFailed": "Could not open chat: {reason}",
+  "drawer.copyMarkdownBtn": "Copy Markdown",
+  "drawer.copiedMarkdown": "Copied",
+  "drawer.openDocTitle": "Open document in Orca",
   "drawer.demoReadonly": "Demo demand is read-only.",
   "drawer.actionFailed": "Action failed: {message}",
   "drawer.acceptedOk": "Accepted & archived (workbench state only; no git commit/push executed).",
@@ -8047,6 +8065,30 @@ function formatRelativeTime(ts, lang, now = Date.now()) {
   const dd = String(d.getDate()).padStart(2, "0");
   return `${mm}-${dd}`;
 }
+function formatExactTime(ts, now = Date.now()) {
+  if (!ts || !Number.isFinite(ts)) return "-";
+  const d = new Date(ts);
+  const cur = new Date(now);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mi = String(d.getMinutes()).padStart(2, "0");
+  const sameDay = d.getFullYear() === cur.getFullYear() && d.getMonth() === cur.getMonth() && d.getDate() === cur.getDate();
+  if (sameDay) return `${hh}:${mi}`;
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  if (d.getFullYear() === cur.getFullYear()) return `${mm}-${dd} ${hh}:${mi}`;
+  return `${d.getFullYear()}-${mm}-${dd} ${hh}:${mi}`;
+}
+function formatFullTimestamp(ts) {
+  if (!ts || !Number.isFinite(ts)) return "-";
+  const d = new Date(ts);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mi = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+}
 var I18nContext = (0, import_react.createContext)({
   lang: "zh",
   setLang: () => void 0,
@@ -8058,6 +8100,141 @@ function useI18n() {
 
 // src/ui/team/InspectorDrawer.tsx
 var import_react2 = __toESM(require_react(), 1);
+
+// src/ui/team/RichMarkdown.tsx
+var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
+function renderInline(text) {
+  const nodes = [];
+  const tokenRe = /(\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
+  let lastIndex = 0;
+  let match;
+  let key = 0;
+  while ((match = tokenRe.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    if (match[2] !== void 0) {
+      nodes.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: match[2] }, `b-${key++}`));
+    } else if (match[3] !== void 0) {
+      nodes.push(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { className: "tw-md-inline-code", children: match[3] }, `c-${key++}`)
+      );
+    } else if (match[4] !== void 0 && match[5] !== void 0) {
+      nodes.push(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: match[5], target: "_blank", rel: "noreferrer", className: "tw-md-link", children: match[4] }, `a-${key++}`)
+      );
+    }
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+function RichMarkdown({ content }) {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const blocks = [];
+  let i = 0;
+  let key = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+    if (trimmed.startsWith("```")) {
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      blocks.push(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", { className: "tw-md-pre", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: codeLines.join("\n") }) }, `pre-${key++}`)
+      );
+      continue;
+    }
+    if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("hr", { className: "tw-md-hr" }, `hr-${key++}`));
+      i++;
+      continue;
+    }
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const cls = `tw-md-h tw-md-h${level}`;
+      blocks.push(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: cls, children: renderInline(headingMatch[2]) }, `h-${key++}`)
+      );
+      i++;
+      continue;
+    }
+    if (trimmed.startsWith(">")) {
+      const quoteLines = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("blockquote", { className: "tw-md-quote", children: quoteLines.map((ql, qi) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: renderInline(ql) }, qi)) }, `bq-${key++}`)
+      );
+      continue;
+    }
+    if (trimmed.includes("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+      const splitCells = (row) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      const header = splitCells(lines[i]);
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].trim().includes("|")) {
+        bodyRows.push(splitCells(lines[i]));
+        i++;
+      }
+      blocks.push(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-md-table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", { className: "tw-md-table", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tr", { children: header.map((cell, ci) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { children: renderInline(cell) }, ci)) }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: bodyRows.map((row, ri) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tr", { children: row.map((cell, ci) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { children: renderInline(cell) }, ci)) }, ri)) })
+        ] }) }, `tbl-${key++}`)
+      );
+      continue;
+    }
+    if (/^[-*•]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*•]\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "tw-md-list", children: items.map((item, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: renderInline(item) }, idx)) }, `ul-${key++}`)
+      );
+      continue;
+    }
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", { className: "tw-md-list ordered", children: items.map((item, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: renderInline(item) }, idx)) }, `ol-${key++}`)
+      );
+      continue;
+    }
+    const paraLines = [];
+    while (i < lines.length && lines[i].trim() !== "" && !lines[i].trim().startsWith("```") && !/^#{1,4}\s+/.test(lines[i].trim()) && !lines[i].trim().startsWith(">") && !/^[-*•]\s+/.test(lines[i].trim()) && !/^\d+\.\s+/.test(lines[i].trim()) && !/^(?:-{3,}|\*{3,}|_{3,})$/.test(lines[i].trim())) {
+      paraLines.push(lines[i]);
+      i++;
+    }
+    blocks.push(
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "tw-md-p", children: paraLines.map((pl, pi) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+        pi > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}) : null,
+        renderInline(pl)
+      ] }, pi)) }, `p-${key++}`)
+    );
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-md", children: blocks });
+}
 
 // src/shared/strict-json.ts
 var MAX_DEPTH = 48;
@@ -9194,7 +9371,7 @@ async function readSseStream(body, onEvent) {
 }
 
 // src/ui/team/InspectorDrawer.tsx
-var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
 function InspectorDrawer({
   demand,
   target,
@@ -9228,6 +9405,9 @@ function InspectorDrawer({
   const [statusBusy, setStatusBusy] = (0, import_react2.useState)(false);
   const [actionNotice, setActionNotice] = (0, import_react2.useState)(null);
   const [consensusOpen, setConsensusOpen] = (0, import_react2.useState)(true);
+  const [expandedMsgIds, setExpandedMsgIds] = (0, import_react2.useState)(() => /* @__PURE__ */ new Set());
+  const [readerEntry, setReaderEntry] = (0, import_react2.useState)(null);
+  const [copiedReader, setCopiedReader] = (0, import_react2.useState)(false);
   (0, import_react2.useEffect)(() => {
     setTab(target.tab);
   }, [target]);
@@ -9246,7 +9426,18 @@ function InspectorDrawer({
     });
     setShowReworkBox(false);
     setReworkNote("");
+    setExpandedMsgIds(/* @__PURE__ */ new Set());
+    setReaderEntry(null);
+    setCopiedReader(false);
   }, [demand.brief.id]);
+  (0, import_react2.useEffect)(() => {
+    if (!readerEntry) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setReaderEntry(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [readerEntry]);
   const questionPromptKey = demand.brief.question?.prompt ?? "";
   (0, import_react2.useEffect)(() => {
     setNeedsDraft((prev) => {
@@ -9409,6 +9600,49 @@ function InspectorDrawer({
     }
     setDiffData(res.result);
   };
+  const handleOpenAttachment = async (absPath) => {
+    const res = await client.request("editor.openFile", { path: absPath });
+    const fileName = absPath.split(/[\\/]/).pop() || absPath;
+    if (!res.ok) {
+      setActionNotice({ kind: "warn", text: t("drawer.openFileFailed", { message: res.error.message }) });
+    } else if (!res.result.opened) {
+      setActionNotice({
+        kind: "warn",
+        text: t("drawer.openFileUnavailable", { reason: res.result.reason ?? "editor.open unavailable" })
+      });
+    } else {
+      setActionNotice({ kind: "ok", text: t("drawer.openFileOk", { path: fileName }) });
+    }
+  };
+  const handleOpenChat = async (botName, chatId) => {
+    const res = await client.request("team.openChat", { botName, chatId });
+    if (!res.ok) {
+      setActionNotice({ kind: "warn", text: t("drawer.openChatFailed", { reason: res.error.message }) });
+    } else if (!res.result.opened) {
+      setActionNotice({
+        kind: "warn",
+        text: t("drawer.openChatFailed", { reason: res.result.reason ?? "openChat unavailable" })
+      });
+    } else {
+      setActionNotice({ kind: "ok", text: t("drawer.openChatOk", { bot: botName }) });
+    }
+  };
+  const handleCopyReader = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedReader(true);
+      setTimeout(() => setCopiedReader(false), 1800);
+    } catch {
+    }
+  };
+  const toggleExpandMsg = (id) => {
+    setExpandedMsgIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   const handleOpenInOrca = async (filePath) => {
     const repoRoot = delivery?.worktreePath || delivery?.repoPath || gitSummary?.worktreePath || gitSummary?.repoPath;
     if (!repoRoot) return;
@@ -9484,34 +9718,34 @@ function InspectorDrawer({
     isNonGitDelivery ? null : gitSummary?.branch || delivery?.branch,
     gitSummary?.repoName || delivery?.repoName || ""
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", { className: `tw-drawer ${narrow ? "full" : ""}`, "aria-label": t("drawer.aria"), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-drawer-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row", style: { minWidth: 0 }, children: [
-        narrow ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: onClose, children: t("drawer.back") }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { minWidth: 0 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { fontWeight: 700, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: brief.title }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row", style: { gap: 5, marginTop: 3 }, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("aside", { className: `tw-drawer ${narrow ? "full" : ""}`, "aria-label": t("drawer.aria"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-drawer-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row", style: { minWidth: 0 }, children: [
+        narrow ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: onClose, children: t("drawer.back") }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { minWidth: 0 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontWeight: 700, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: brief.title }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row", style: { gap: 5, marginTop: 3 }, children: [
             (() => {
               const badge = demandStatusBadge(brief, lang);
-              return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `tw-badge ${badge.accent === "neutral" ? "" : `tw-badge-${badge.accent}`}`, children: badge.label });
+              return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: `tw-badge ${badge.accent === "neutral" ? "" : `tw-badge-${badge.accent}`}`, children: badge.label });
             })(),
-            brief.source !== "orca-workspace" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "tw-badge", children: [
+            brief.source !== "orca-workspace" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "tw-badge", children: [
               "R",
               brief.round
             ] }) : null,
-            brief.teamName ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-badge", children: brief.teamName }) : null,
-            detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-shimmer-pill", children: t("notice.loadingDetail") }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-muted", style: { fontSize: 11 }, children: formatRelativeTime(brief.updatedAt, lang) })
+            brief.teamName ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-badge", children: brief.teamName }) : null,
+            detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-shimmer-pill", children: t("notice.loadingDetail") }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-muted", style: { fontSize: 11 }, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { title: formatFullTimestamp(brief.updatedAt), children: formatExactTime(brief.updatedAt) }) })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row", style: { gap: 6, flexShrink: 0 }, children: [
-        hasWorkspaceLink && onOpenWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: onOpenWorkspace, children: t("action.openWorkspace") }) : null,
-        !narrow ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: onClose, "aria-label": t("drawer.closeAria"), children: "\u2715" }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row", style: { gap: 6, flexShrink: 0 }, children: [
+        hasWorkspaceLink && onOpenWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: onOpenWorkspace, children: t("action.openWorkspace") }) : null,
+        !narrow ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: onClose, "aria-label": t("drawer.closeAria"), children: "\u2715" }) : null
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-drawer-tabs", role: "tablist", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-drawer-tabs", role: "tablist", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         "button",
         {
           type: "button",
@@ -9522,7 +9756,7 @@ function InspectorDrawer({
           children: t("drawer.tabDiscussion", { count: discussions.length })
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         "button",
         {
           type: "button",
@@ -9533,7 +9767,7 @@ function InspectorDrawer({
           children: t("drawer.tabLedger", { count: workLedger.length })
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         "button",
         {
           type: "button",
@@ -9548,11 +9782,11 @@ function InspectorDrawer({
         }
       )
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-drawer-body", children: [
-      showWorkspaceNeedsNotice ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "tw-rpg-dialogue", "aria-label": t("status.wsPending"), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-rpg-speaker tw-px-font", children: t("rpg.says", { speaker: brief.leadBot || brief.teamName || t("drawer.actorWorker") }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-rpg-body", children: t("drawer.wsNeedsHint") }),
-        hasWorkspaceLink && onOpenWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-rpg-opts", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-drawer-body", children: [
+      showWorkspaceNeedsNotice ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "tw-rpg-dialogue", "aria-label": t("status.wsPending"), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-rpg-speaker tw-px-font", children: t("rpg.says", { speaker: brief.leadBot || brief.teamName || t("drawer.actorWorker") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-rpg-body", children: t("drawer.wsNeedsHint") }),
+        hasWorkspaceLink && onOpenWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-rpg-opts", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           "button",
           {
             type: "button",
@@ -9562,11 +9796,11 @@ function InspectorDrawer({
           }
         ) }) : null
       ] }) : null,
-      showItemNeedsForm ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "tw-rpg-dialogue", "aria-label": t("drawer.needsTitle"), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row-between", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-rpg-speaker tw-px-font", children: t("rpg.says", { speaker: brief.leadBot || brief.teamName || t("drawer.actorLead") }) }),
-          !submittedDecision ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "tw-rpg-preview-toggle", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      showItemNeedsForm ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "tw-rpg-dialogue", "aria-label": t("drawer.needsTitle"), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row-between", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-rpg-speaker tw-px-font", children: t("rpg.says", { speaker: brief.leadBot || brief.teamName || t("drawer.actorLead") }) }),
+          !submittedDecision ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "tw-rpg-preview-toggle", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
               "input",
               {
                 type: "checkbox",
@@ -9574,19 +9808,19 @@ function InspectorDrawer({
                 onChange: (e) => setNeedsDryRun(e.target.checked)
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("drawer.previewMode") })
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("drawer.previewMode") })
           ] }) : null
         ] }),
-        submittedDecision ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-rpg-synced", role: "status", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-rpg-synced-title", children: submittedDecision.deliveredToBot ? t("drawer.decisionSyncing", { bot: submittedDecision.deliveredToBot }) : t("drawer.decisionSyncingDefault") }),
-          submittedDecision.summary ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-rpg-synced-choice", children: t("drawer.decisionSyncingChoice", { summary: submittedDecision.summary }) }) : null
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-rpg-body", children: brief.question?.prompt ? humanizeText(brief.question.prompt) : waitingForRealOptions ? t("drawer.loadingOptions") : t("drawer.needsWaitingHint") }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-rpg-opts", children: quickOptions.map((opt, idx) => {
+        submittedDecision ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-rpg-synced", role: "status", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-rpg-synced-title", children: submittedDecision.deliveredToBot ? t("drawer.decisionSyncing", { bot: submittedDecision.deliveredToBot }) : t("drawer.decisionSyncingDefault") }),
+          submittedDecision.summary ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-rpg-synced-choice", children: t("drawer.decisionSyncingChoice", { summary: submittedDecision.summary }) }) : null
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-rpg-body", children: brief.question?.prompt ? humanizeText(brief.question.prompt) : waitingForRealOptions ? t("drawer.loadingOptions") : t("drawer.needsWaitingHint") }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-rpg-opts", children: quickOptions.map((opt, idx) => {
             const active = needsDraft.selectedOption === opt.label;
             const isRecommended = hasRealOptions && brief.question?.recommended === idx;
             const displayLabel = hasRealOptions ? opt.label : idx === 0 ? t("rpg.approveBtn") : t("rpg.reworkBtn");
-            return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+            return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
               "button",
               {
                 type: "button",
@@ -9594,17 +9828,17 @@ function InspectorDrawer({
                 className: `tw-rpg-opt-btn ${active ? "selected" : ""}`,
                 onClick: () => setNeedsDraft((prev) => ({ ...prev, selectedOption: active ? "" : opt.label })),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
                     active ? "\u2713 " : "",
                     displayLabel
                   ] }),
-                  isRecommended ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-rpg-rec tw-px-font", children: t("drawer.recommendedTag") }) : null
+                  isRecommended ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-rpg-rec tw-px-font", children: t("drawer.recommendedTag") }) : null
                 ]
               },
               opt.label
             );
           }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
             "textarea",
             {
               className: "tw-textarea tw-rpg-textarea",
@@ -9614,10 +9848,10 @@ function InspectorDrawer({
               onChange: (e) => setNeedsDraft((prev) => ({ ...prev, comment: e.target.value }))
             }
           ),
-          needsPreviewCmd ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-code tw-rpg-code", children: t("drawer.previewCmd", { cmd: needsPreviewCmd.join(" ") }) }) : null,
-          needsDraft.conflictMessage ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-conflict-box", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: needsDraft.conflictMessage }),
-            needsDraft.conflictVersion !== null ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-row", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          needsPreviewCmd ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-code tw-rpg-code", children: t("drawer.previewCmd", { cmd: needsPreviewCmd.join(" ") }) }) : null,
+          needsDraft.conflictMessage ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-conflict-box", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: needsDraft.conflictMessage }),
+            needsDraft.conflictVersion !== null ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-row", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
               "button",
               {
                 type: "button",
@@ -9630,9 +9864,9 @@ function InspectorDrawer({
               }
             ) }) : null
           ] }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-rpg-hint", children: t("drawer.optimisticLockHint") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row-between", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-rpg-hint", children: t("drawer.optimisticLockHint") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
               "button",
               {
                 type: "button",
@@ -9645,18 +9879,18 @@ function InspectorDrawer({
           ] })
         ] })
       ] }) : null,
-      actionNotice ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      actionNotice ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         "div",
         {
           className: actionNotice.kind === "ok" ? "tw-consensus-card" : "tw-conflict-box",
           style: { padding: "7px 10px" },
           role: "status",
-          children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { fontSize: 12 }, children: actionNotice.text })
+          children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { fontSize: 12 }, children: actionNotice.text })
         }
       ) : null,
-      tab === "discussion" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-        consensus ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "tw-consensus-card tw-consensus-pinned", "aria-label": t("drawer.consensusTitle"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+      tab === "discussion" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+        consensus ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "tw-consensus-card tw-consensus-pinned", "aria-label": t("drawer.consensusTitle"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
             "button",
             {
               type: "button",
@@ -9664,18 +9898,18 @@ function InspectorDrawer({
               "aria-expanded": consensusOpen,
               onClick: () => setConsensusOpen((v) => !v),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-consensus-title", children: t("drawer.consensusTitle") }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-px-font", style: { fontSize: 9 }, children: consensusOpen ? "\u25BC" : "\u25B6" })
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-consensus-title", children: t("drawer.consensusTitle") }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-px-font", style: { fontSize: 9 }, children: consensusOpen ? "\u25BC" : "\u25B6" })
               ]
             }
           ),
-          consensusOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-chip-row", children: consensus.targetRepos.map((repo) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-repo-chip", children: repo }, repo)) }),
-            consensus.tasks.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-muted", style: { fontWeight: 600 }, children: t("drawer.consensusTasks") }),
-              consensus.tasks.map((task) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row-between", style: { fontSize: 12 }, children: [
-                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [
+          consensusOpen ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-chip-row", children: consensus.targetRepos.map((repo) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-repo-chip", children: repo }, repo)) }),
+            consensus.tasks.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-muted", style: { fontWeight: 600 }, children: t("drawer.consensusTasks") }),
+              consensus.tasks.map((task) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row-between", style: { fontSize: 12 }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("strong", { children: [
                     "[",
                     humanizeActorLabel(task.ownerRole, null, lang),
                     "]"
@@ -9683,126 +9917,186 @@ function InspectorDrawer({
                   " ",
                   humanizeText(task.title)
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-badge", children: task.status })
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-badge", children: task.status })
               ] }, task.id))
             ] }) : null,
-            consensus.acceptanceCriteria.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 3 }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-muted", style: { fontWeight: 600 }, children: t("drawer.consensusCriteria") }),
-              consensus.acceptanceCriteria.map((c, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { fontSize: 12 }, children: [
+            consensus.acceptanceCriteria.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 3 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-muted", style: { fontWeight: 600 }, children: t("drawer.consensusCriteria") }),
+              consensus.acceptanceCriteria.map((c, idx) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { fontSize: 12 }, children: [
                 "\u2022 ",
                 c
               ] }, idx))
             ] }) : null
           ] }) : null
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { className: "tw-im-stream", "aria-label": t("drawer.tabDiscussion", { count: discussions.length }), children: discussions.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-empty", children: t("drawer.emptyDiscussion") }) : discussions.map((entry) => {
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "tw-im-stream", "aria-label": t("drawer.tabDiscussion", { count: discussions.length }), children: discussions.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-empty", children: t("drawer.emptyDiscussion") }) : discussions.map((entry) => {
           const isOwner = isOwnerChatMessage(entry);
           const speaker = humanizeActorLabel(entry.role, entry.author, lang);
           const roleColor = isOwner ? "owner" : resolveRoleColorToken(speaker, entry.role);
           const avatarTag = deriveChatAvatarTag(speaker, isOwner, lang);
-          return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+          const displayContent = entry.content.trim();
+          const isLong = displayContent.length > 260 || displayContent.split("\n").length > 5;
+          const isExpanded = expandedMsgIds.has(entry.id);
+          const attachments = entry.attachments ?? [];
+          const targetBot = entry.botName || (brief.source !== "orca-workspace" ? brief.leadBot : "");
+          const canOpenChat = Boolean(entry.chatId && targetBot);
+          return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
             "div",
             {
               className: `tw-im-row ${isOwner ? "is-owner" : "is-role"} role-${roleColor}`,
               children: [
-                !isOwner ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `tw-im-avatar tw-px-font role-${roleColor}`, "aria-hidden": "true", children: avatarTag }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-im-col", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-im-meta", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `tw-im-speaker role-${roleColor}`, children: speaker }),
-                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-badge tw-im-phase", children: phaseLabel(entry.phase) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-im-time", children: formatRelativeTime(entry.ts, lang) })
+                !isOwner ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: `tw-im-avatar tw-px-font role-${roleColor}`, "aria-hidden": "true", children: avatarTag }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-im-col", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-im-meta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: `tw-im-speaker role-${roleColor}`, children: speaker }),
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-badge tw-im-phase", children: phaseLabel(entry.phase) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-im-time", title: formatFullTimestamp(entry.ts), children: formatExactTime(entry.ts) }),
+                    canOpenChat ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "tw-im-link-btn",
+                        onClick: () => void handleOpenChat(targetBot, entry.chatId),
+                        children: t("drawer.openChatBtn")
+                      }
+                    ) : null
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `tw-im-bubble ${isOwner ? "owner" : `role-${roleColor}`}`, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-bubble-text", children: humanizeText(entry.content) }) })
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: `tw-im-bubble ${isOwner ? "owner" : `role-${roleColor}`}`, children: [
+                    displayContent ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: `tw-im-body ${isLong && !isExpanded ? "clamped" : ""}`, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RichMarkdown, { content: displayContent }) }) : null,
+                    attachments.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-attach-row", children: attachments.map((attPath) => {
+                      const fileName = attPath.split(/[\\/]/).pop() || attPath;
+                      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "tw-attach-chip",
+                          title: `${t("drawer.openDocTitle")}: ${attPath}`,
+                          onClick: () => void handleOpenAttachment(attPath),
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: "\u{1F4C4}" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+                              fileName,
+                              " \u2197"
+                            ] })
+                          ]
+                        },
+                        attPath
+                      );
+                    }) }) : null,
+                    isLong || attachments.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-im-actions", children: [
+                      isLong ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "tw-im-link-btn",
+                          onClick: () => toggleExpandMsg(entry.id),
+                          children: isExpanded ? t("drawer.collapseMsg") : t("drawer.expandMsg")
+                        }
+                      ) : null,
+                      displayContent ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "tw-im-link-btn",
+                          onClick: () => {
+                            setCopiedReader(false);
+                            setReaderEntry(entry);
+                          },
+                          children: t("drawer.readFullBtn")
+                        }
+                      ) : null
+                    ] }) : null
+                  ] })
                 ] }),
-                isOwner ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-im-avatar tw-px-font role-owner", "aria-hidden": "true", children: avatarTag }) : null
+                isOwner ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-im-avatar tw-px-font role-owner", "aria-hidden": "true", children: avatarTag }) : null
               ]
             },
             entry.id
           );
         }) })
       ] }) : null,
-      tab === "ledger" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { style: { display: "flex", flexDirection: "column", gap: 8 }, "aria-label": t("drawer.tabLedger", { count: visibleLedger.length }), children: visibleLedger.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-empty", children: t("drawer.emptyLedger") }) : visibleLedger.map((item) => {
+      tab === "ledger" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { style: { display: "flex", flexDirection: "column", gap: 8 }, "aria-label": t("drawer.tabLedger", { count: visibleLedger.length }), children: visibleLedger.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-empty", children: t("drawer.emptyLedger") }) : visibleLedger.map((item) => {
         const actor = humanizeActorLabel(item.role, null, lang);
         const cleanTag = item.tag && !isInternalRawId(item.tag) ? item.tag : null;
         const cleanSummary = humanizeText(item.summary) || item.step;
-        return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-ledger-item", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row", style: { gap: 5 }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-badge tw-badge-indigo", children: actor }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { style: { fontSize: 12.5 }, children: humanizeText(item.step) || item.step }),
-              cleanTag ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-badge", children: cleanTag }) : null
+        return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-ledger-item", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row-between", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row", style: { gap: 5 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-badge tw-badge-indigo", children: actor }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { style: { fontSize: 12.5 }, children: humanizeText(item.step) || item.step }),
+              cleanTag ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-badge", children: cleanTag }) : null
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row", style: { gap: 5 }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-muted", style: { fontSize: 11 }, children: formatRelativeTime(item.ts, lang) }),
-              typeof item.exitCode === "number" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `tw-badge ${item.exitCode === 0 ? "tw-badge-spruce" : "tw-badge-terracotta"}`, children: item.exitCode === 0 ? t("drawer.statusPass") : t("drawer.statusFail") }) : null
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row", style: { gap: 5 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-muted", style: { fontSize: 11 }, title: formatFullTimestamp(item.ts), children: formatExactTime(item.ts) }),
+              typeof item.exitCode === "number" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: `tw-badge ${item.exitCode === 0 ? "tw-badge-spruce" : "tw-badge-terracotta"}`, children: item.exitCode === 0 ? t("drawer.statusPass") : t("drawer.statusFail") }) : null
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { fontSize: 12.5 }, children: cleanSummary })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 12.5 }, children: cleanSummary })
         ] }, item.id);
       }) }) : null,
-      tab === "delivery" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { style: { display: "flex", flexDirection: "column", gap: 10 }, "aria-label": t("drawer.tabDelivery", { kind: "", count: gitSummary?.totalFiles ?? 0 }), children: delivery || gitSummary ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-chip-row", children: [
-          workspaceDisplay ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-repo-chip hit", children: workspaceDisplay }) : null,
-          gitSummary ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-badge tw-badge-indigo", children: t("drawer.impactFiles", { count: gitSummary.totalFiles }) }) : null,
-          gitSummary && !isNonGitDelivery ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "tw-badge tw-badge-spruce", children: [
+      tab === "delivery" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { style: { display: "flex", flexDirection: "column", gap: 10 }, "aria-label": t("drawer.tabDelivery", { kind: "", count: gitSummary?.totalFiles ?? 0 }), children: delivery || gitSummary ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-chip-row", children: [
+          workspaceDisplay ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-repo-chip hit", children: workspaceDisplay }) : null,
+          gitSummary ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-badge tw-badge-indigo", children: t("drawer.impactFiles", { count: gitSummary.totalFiles }) }) : null,
+          gitSummary && !isNonGitDelivery ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "tw-badge tw-badge-spruce", children: [
             "+",
             gitSummary.totalAdditions,
             " / -",
             gitSummary.totalDeletions
           ] }) : null,
-          delivery?.testPassed === true || gitSummary?.testPassed === true ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "tw-badge tw-badge-spruce", children: [
+          delivery?.testPassed === true || gitSummary?.testPassed === true ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "tw-badge tw-badge-spruce", children: [
             "\u2713 ",
             t("drawer.impactTestPass")
-          ] }) : delivery?.testPassed === false || gitSummary?.testPassed === false ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "tw-badge tw-badge-terracotta", children: [
+          ] }) : delivery?.testPassed === false || gitSummary?.testPassed === false ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "tw-badge tw-badge-terracotta", children: [
             "\u2715 ",
             t("drawer.impactTestFail")
           ] }) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-meta-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-meta-cell", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-meta-label", children: isNonGitDelivery ? t("drawer.metaWorkDir") : t("drawer.metaRepo") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-meta-val", children: gitSummary?.repoName || delivery?.repoName })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-meta-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-meta-cell", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-meta-label", children: isNonGitDelivery ? t("drawer.metaWorkDir") : t("drawer.metaRepo") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-meta-val", children: gitSummary?.repoName || delivery?.repoName })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-meta-cell", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-meta-label", children: isNonGitDelivery ? t("drawer.metaDirType") : t("drawer.metaBranch") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-meta-val", children: isNonGitDelivery ? t("drawer.metaNonGitDir") : gitSummary?.branch || delivery?.branch || "-" })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-meta-cell", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-meta-label", children: isNonGitDelivery ? t("drawer.metaDirType") : t("drawer.metaBranch") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-meta-val", children: isNonGitDelivery ? t("drawer.metaNonGitDir") : gitSummary?.branch || delivery?.branch || "-" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-meta-cell", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-meta-label", children: t("drawer.metaCommit") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-meta-val", title: gitSummary?.commitSubject, children: gitSummary?.commitSubject ? gitSummary.commitSubject : isNonGitDelivery ? t("drawer.metaNonGitDir") : "-" })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-meta-cell", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-meta-label", children: t("drawer.metaCommit") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-meta-val", title: gitSummary?.commitSubject, children: gitSummary?.commitSubject ? gitSummary.commitSubject : isNonGitDelivery ? t("drawer.metaNonGitDir") : "-" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-meta-cell", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-meta-label", children: t("drawer.metaTest") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-meta-val", children: delivery?.testPassed === true || gitSummary?.testPassed === true ? `\u2713 ${delivery?.testSummary || gitSummary?.testSummary || t("drawer.testPassed")}` : delivery?.testPassed === false || gitSummary?.testPassed === false ? `\u2715 ${delivery?.testSummary || gitSummary?.testSummary || t("drawer.testFailed")}` : delivery?.testSummary || t("drawer.testUnreported") })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-meta-cell", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-meta-label", children: t("drawer.metaTest") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-meta-val", children: delivery?.testPassed === true || gitSummary?.testPassed === true ? `\u2713 ${delivery?.testSummary || gitSummary?.testSummary || t("drawer.testPassed")}` : delivery?.testPassed === false || gitSummary?.testPassed === false ? `\u2715 ${delivery?.testSummary || gitSummary?.testSummary || t("drawer.testFailed")}` : delivery?.testSummary || t("drawer.testUnreported") })
           ] })
         ] }),
-        gitSummary?.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-conflict-box", children: gitSummary.error }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { style: { fontSize: 12 }, children: isNonGitDelivery ? t("drawer.recentArtifacts", { count: gitSummary?.totalFiles ?? 0 }) : t("drawer.changedFiles", { count: gitSummary?.totalFiles ?? 0 }) }),
-            gitSummary && !isNonGitDelivery ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "tw-muted", style: { fontFamily: "var(--tw-font-mono)" }, children: [
+        gitSummary?.error ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-conflict-box", children: gitSummary.error }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row-between", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { style: { fontSize: 12 }, children: isNonGitDelivery ? t("drawer.recentArtifacts", { count: gitSummary?.totalFiles ?? 0 }) : t("drawer.changedFiles", { count: gitSummary?.totalFiles ?? 0 }) }),
+            gitSummary && !isNonGitDelivery ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "tw-muted", style: { fontFamily: "var(--tw-font-mono)" }, children: [
               "+",
               gitSummary.totalAdditions,
               " / -",
               gitSummary.totalDeletions
             ] }) : null
           ] }),
-          gitSummary && gitSummary.files.length > 0 ? gitSummary.files.map((file) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+          gitSummary && gitSummary.files.length > 0 ? gitSummary.files.map((file) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
             "button",
             {
               type: "button",
               className: `tw-file-row ${selectedFile === file.path ? "selected" : ""}`,
               onClick: () => void loadFileDiff(file.path),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-badge", children: file.status }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "tw-file-path", title: file.path, children: file.path }),
-                !isNonGitDelivery ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { fontFamily: "var(--tw-font-mono)", fontSize: 11, whiteSpace: "nowrap" }, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { color: "var(--tw-spruce)" }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-badge", children: file.status }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-file-path", title: file.path, children: file.path }),
+                !isNonGitDelivery ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { fontFamily: "var(--tw-font-mono)", fontSize: 11, whiteSpace: "nowrap" }, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { color: "var(--tw-spruce)" }, children: [
                     "+",
                     file.additions
                   ] }),
                   " ",
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { color: "var(--tw-terracotta)" }, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { color: "var(--tw-terracotta)" }, children: [
                     "-",
                     file.deletions
                   ] })
@@ -9810,12 +10104,12 @@ function InspectorDrawer({
               ]
             },
             file.path
-          )) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-muted", children: t("drawer.cleanWorkspace") })
+          )) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-muted", children: t("drawer.cleanWorkspace") })
         ] }),
-        selectedFile ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-diff-box", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-diff-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: selectedFile }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        selectedFile ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-diff-box", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-diff-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: selectedFile }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
               "button",
               {
                 type: "button",
@@ -9825,51 +10119,51 @@ function InspectorDrawer({
               }
             )
           ] }),
-          diffLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-empty", style: { padding: 16 }, children: t("drawer.loadingDiff") }) : diffData?.error ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { padding: 10 }, className: "tw-muted", children: diffData.error }) : diffData?.isBinary || diffData?.binary ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { padding: 10 }, className: "tw-muted", children: t("drawer.binaryFile") }) : diffData ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-            diffData.truncated ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-notice", style: { fontSize: 11.5 }, children: t("drawer.diffTruncated") }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", { className: "tw-diff-pre", children: diffData.diff.split("\n").map((line, idx) => {
+          diffLoading ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-empty", style: { padding: 16 }, children: t("drawer.loadingDiff") }) : diffData?.error ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { padding: 10 }, className: "tw-muted", children: diffData.error }) : diffData?.isBinary || diffData?.binary ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { padding: 10 }, className: "tw-muted", children: t("drawer.binaryFile") }) : diffData ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+            diffData.truncated ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-notice", style: { fontSize: 11.5 }, children: t("drawer.diffTruncated") }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("pre", { className: "tw-diff-pre", children: diffData.diff.split("\n").map((line, idx) => {
               const cls = line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : line.startsWith("@@") ? "hunk" : "";
-              return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `tw-diff-line ${cls}`, children: line || " " }, idx);
+              return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: `tw-diff-line ${cls}`, children: line || " " }, idx);
             }) })
           ] }) : null
         ] }) : null
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-empty", children: t("drawer.noDelivery") }) }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { className: "tw-tech-details", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", { children: t("drawer.techDetails") }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-tech-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-tech-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("drawer.techDemandId") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: brief.id })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-empty", children: t("drawer.noDelivery") }) }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("details", { className: "tw-tech-details", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("summary", { children: t("drawer.techDetails") }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-tech-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-tech-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("drawer.techDemandId") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: brief.id })
           ] }),
-          typeof brief.itemNumber === "number" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-tech-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("drawer.techItem") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("code", { children: [
+          typeof brief.itemNumber === "number" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-tech-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("drawer.techItem") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("code", { children: [
               "#",
               brief.itemNumber,
               typeof brief.itemVersion === "number" ? ` (v${brief.itemVersion})` : ""
             ] })
           ] }) : null,
-          brief.dispatchIds && brief.dispatchIds.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-tech-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("drawer.techDispatches") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: brief.dispatchIds.join(", ") })
+          brief.dispatchIds && brief.dispatchIds.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-tech-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("drawer.techDispatches") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: brief.dispatchIds.join(", ") })
           ] }) : null,
-          delivery?.repoPath || gitSummary?.repoPath ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-tech-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("drawer.techRepoPath") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: delivery?.repoPath || gitSummary?.repoPath })
+          delivery?.repoPath || gitSummary?.repoPath ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-tech-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("drawer.techRepoPath") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: delivery?.repoPath || gitSummary?.repoPath })
           ] }) : null,
-          delivery?.worktreePath || gitSummary?.worktreePath ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-tech-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("drawer.techWorktree") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: delivery?.worktreePath || gitSummary?.worktreePath })
+          delivery?.worktreePath || gitSummary?.worktreePath ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-tech-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("drawer.techWorktree") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: delivery?.worktreePath || gitSummary?.worktreePath })
           ] }) : null,
-          gitSummary?.headSha ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-tech-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("drawer.techCommit") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: gitSummary.headSha })
+          gitSummary?.headSha ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-tech-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("drawer.techCommit") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: gitSummary.headSha })
           ] }) : null
         ] })
       ] })
     ] }),
-    canShowAcceptRework ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-drawer-footer", children: showReworkBox ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 7 }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    canShowAcceptRework ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-drawer-footer", children: showReworkBox ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 7 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         "textarea",
         {
           className: "tw-textarea",
@@ -9882,9 +10176,9 @@ function InspectorDrawer({
           }
         }
       ),
-      reworkPreviewCmd ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-code", children: t("drawer.previewCmd", { cmd: reworkPreviewCmd.join(" ") }) }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row-between", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      reworkPreviewCmd ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-code", children: t("drawer.previewCmd", { cmd: reworkPreviewCmd.join(" ") }) }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row-between", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           "button",
           {
             type: "button",
@@ -9896,8 +10190,8 @@ function InspectorDrawer({
             children: t("action.cancel")
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
             "button",
             {
               type: "button",
@@ -9907,7 +10201,7 @@ function InspectorDrawer({
               children: t("drawer.reworkPreviewBtn")
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
             "button",
             {
               type: "button",
@@ -9919,9 +10213,9 @@ function InspectorDrawer({
           )
         ] })
       ] })
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "tw-row-between", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row-between", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           "button",
           {
             type: "button",
@@ -9931,7 +10225,7 @@ function InspectorDrawer({
             children: t("drawer.reworkBtn")
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           "button",
           {
             type: "button",
@@ -9943,14 +10237,84 @@ function InspectorDrawer({
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "tw-muted", style: { fontSize: 11 }, children: t("drawer.acceptNoGitHint") })
-    ] }) }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-muted", style: { fontSize: 11 }, children: t("drawer.acceptNoGitHint") })
+    ] }) }) : null,
+    readerEntry ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+      "div",
+      {
+        className: "tw-md-modal-backdrop",
+        role: "dialog",
+        "aria-modal": "true",
+        onClick: () => setReaderEntry(null),
+        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-md-modal", onClick: (e) => e.stopPropagation(), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-md-modal-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row", style: { gap: 8, flexWrap: "wrap" }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { style: { fontSize: 13 }, children: humanizeActorLabel(readerEntry.role, readerEntry.author, lang) }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-badge", children: phaseLabel(readerEntry.phase) }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-muted tw-mono", style: { fontSize: 11 }, children: formatFullTimestamp(readerEntry.ts) })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "tw-btn tw-btn-sm",
+                  onClick: () => void handleCopyReader(readerEntry.content),
+                  children: copiedReader ? t("drawer.copiedMarkdown") : t("drawer.copyMarkdownBtn")
+                }
+              ),
+              readerEntry.chatId && (readerEntry.botName || brief.leadBot) ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "tw-btn tw-btn-sm",
+                  onClick: () => void handleOpenChat(readerEntry.botName || brief.leadBot, readerEntry.chatId),
+                  children: t("drawer.openChatBtn")
+                }
+              ) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "tw-btn tw-btn-ghost tw-btn-sm",
+                  onClick: () => setReaderEntry(null),
+                  children: "\u2715"
+                }
+              )
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-md-modal-body", children: [
+            readerEntry.attachments && readerEntry.attachments.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-attach-row", style: { marginTop: 0, marginBottom: 12 }, children: readerEntry.attachments.map((attPath) => {
+              const fileName = attPath.split(/[\\/]/).pop() || attPath;
+              return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: "tw-attach-chip",
+                  title: attPath,
+                  onClick: () => void handleOpenAttachment(attPath),
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: "\u{1F4C4}" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+                      fileName,
+                      " \u2197"
+                    ] })
+                  ]
+                },
+                attPath
+              );
+            }) }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RichMarkdown, { content: readerEntry.content })
+          ] })
+        ] })
+      }
+    ) : null
   ] });
 }
 
 // src/ui/team/PixelSelect.tsx
 var import_react3 = __toESM(require_react(), 1);
-var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
 function PixelSelect({
   value,
   onChange,
@@ -10031,8 +10395,8 @@ function PixelSelect({
     }
   };
   let runningIdx = 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { ref: rootRef, className: `tw-px-select ${open ? "open" : ""} ${className}`, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { ref: rootRef, className: `tw-px-select ${open ? "open" : ""} ${className}`, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
       "button",
       {
         type: "button",
@@ -10046,17 +10410,17 @@ function PixelSelect({
         onClick: () => setOpen((v) => !v),
         onKeyDown: handleKeyDown,
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-px-select-value", children: selectedItem?.label || placeholder }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-px-select-arrow tw-px-font", "aria-hidden": "true", children: open ? "\u25B2" : "\u25BC" })
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "tw-px-select-value", children: selectedItem?.label || placeholder }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "tw-px-select-arrow tw-px-font", "aria-hidden": "true", children: open ? "\u25B2" : "\u25BC" })
         ]
       }
     ),
-    open ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { id: listboxId, role: "listbox", "aria-label": ariaLabel, className: "tw-px-select-menu", children: [
+    open ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { id: listboxId, role: "listbox", "aria-label": ariaLabel, className: "tw-px-select-menu", children: [
       (options ?? []).map((opt) => {
         const idx = runningIdx++;
         const isSelected = opt.value === value;
         const isActive = idx === highlightIdx;
-        return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+        return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
           "button",
           {
             type: "button",
@@ -10066,21 +10430,21 @@ function PixelSelect({
             onMouseEnter: () => setHighlightIdx(idx),
             onClick: () => commit(opt.value),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-px-select-mark", "aria-hidden": "true", children: isSelected ? "\u25B6" : "" }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-px-select-opt-lbl", children: opt.label })
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "tw-px-select-mark", "aria-hidden": "true", children: isSelected ? "\u25B6" : "" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "tw-px-select-opt-lbl", children: opt.label })
             ]
           },
           opt.value
         );
       }),
       (groups ?? []).map(
-        (grp) => grp.options.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "tw-px-select-group", role: "group", "aria-label": grp.label, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "tw-px-select-group-lbl tw-px-font", children: grp.label }),
+        (grp) => grp.options.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "tw-px-select-group", role: "group", "aria-label": grp.label, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "tw-px-select-group-lbl tw-px-font", children: grp.label }),
           grp.options.map((opt) => {
             const idx = runningIdx++;
             const isSelected = opt.value === value;
             const isActive = idx === highlightIdx;
-            return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+            return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
               "button",
               {
                 type: "button",
@@ -10090,8 +10454,8 @@ function PixelSelect({
                 onMouseEnter: () => setHighlightIdx(idx),
                 onClick: () => commit(opt.value),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-px-select-mark", "aria-hidden": "true", children: isSelected ? "\u25B6" : "" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "tw-px-select-opt-lbl", children: opt.label })
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "tw-px-select-mark", "aria-hidden": "true", children: isSelected ? "\u25B6" : "" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "tw-px-select-opt-lbl", children: opt.label })
                 ]
               },
               opt.value
@@ -10104,7 +10468,7 @@ function PixelSelect({
 }
 
 // src/ui/team/SpotlightCard.tsx
-var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
 function SpotlightCard({
   children,
   className = "",
@@ -10117,12 +10481,12 @@ function SpotlightCard({
     starBorder ? starTone === "attention" ? "tw-px-emphasis-gold" : "tw-px-emphasis-blue" : "",
     className
   ].filter(Boolean).join(" ");
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { ...rest, className: classes, children });
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { ...rest, className: classes, children });
 }
 
 // src/ui/team/SwimlaneGraph.tsx
 var import_react4 = __toESM(require_react(), 1);
-var import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
 var PAD_X = 16;
 var HEADER_H = 38;
 var CARD_H = 108;
@@ -10424,10 +10788,10 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
   const edgeTone = demand.brief.status === "needs_you" ? "gold" : demand.brief.status === "delivered" ? model.isWorkspaceSession ? "idle" : "hp" : "blue";
   const animateEdge = demand.brief.status === "developing" || demand.brief.status === "testing" || demand.brief.status === "discussing";
   const columnLabels = layout.mode === "workspace-3col" ? [t("lane.ws01"), t("lane.ws02"), t("lane.ws03")] : [t("lane.01"), t("lane.02", { count: model.roleNodes.length }), t("lane.03"), t("lane.04")];
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "tw-graph-shell", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "tw-graph-controls", role: "toolbar", "aria-label": "Zoom", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "tw-graph-zoom-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-graph-shell", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-graph-controls", role: "toolbar", "aria-label": "Zoom", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-graph-zoom-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
           "button",
           {
             type: "button",
@@ -10436,7 +10800,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
             children: t("graph.zoomFit")
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
           "button",
           {
             type: "button",
@@ -10445,7 +10809,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
             children: "75%"
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
           "button",
           {
             type: "button",
@@ -10455,7 +10819,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
           }
         )
       ] }),
-      hasRightOverflow ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      hasRightOverflow ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
         "button",
         {
           type: "button",
@@ -10467,7 +10831,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
         }
       ) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { ref: viewportRef, className: "tw-graph-viewport", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { ref: viewportRef, className: "tw-graph-viewport", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
       "div",
       {
         className: "tw-graph-stage-scaler",
@@ -10477,7 +10841,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
           margin: "0 auto",
           position: "relative"
         },
-        children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
           "div",
           {
             className: "tw-graph-stage",
@@ -10489,7 +10853,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
               transformOrigin: "top left"
             },
             children: [
-              layout.columns.map((col) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              layout.columns.map((col) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                 "div",
                 {
                   className: "tw-graph-lane-bg",
@@ -10504,7 +10868,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                 },
                 `lane-bg-${col.index}`
               )),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                 "svg",
                 {
                   className: "tw-edges-svg",
@@ -10513,8 +10877,8 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                   viewBox: `0 0 ${layout.stageWidth} ${layout.stageHeight}`,
                   style: { position: "absolute", inset: 0, pointerEvents: "none" },
                   "aria-hidden": "true",
-                  children: layout.edges.map((edge) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("g", { style: edge.inactive ? { opacity: 0.3 } : void 0, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  children: layout.edges.map((edge) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("g", { style: edge.inactive ? { opacity: 0.3 } : void 0, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                       "path",
                       {
                         d: edge.d,
@@ -10522,7 +10886,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                         strokeDasharray: edge.inactive ? "4 4" : void 0
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                       "rect",
                       {
                         x: edge.x1 - 2.5,
@@ -10532,7 +10896,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                         className: `tw-edge-port edge-${edgeTone}`
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                       "rect",
                       {
                         x: edge.x2 - 2.5,
@@ -10542,11 +10906,11 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                         className: `tw-edge-port edge-${edgeTone}`
                       }
                     ),
-                    animateEdge && !edge.inactive ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("rect", { width: "6", height: "6", x: "-3", y: "-3", fill: "var(--px-accent)", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("animateMotion", { dur: edge.dur, repeatCount: "indefinite", path: edge.d }) }) : null
+                    animateEdge && !edge.inactive ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("rect", { width: "6", height: "6", x: "-3", y: "-3", fill: "var(--px-accent)", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("animateMotion", { dur: edge.dur, repeatCount: "indefinite", path: edge.d }) }) : null
                   ] }, edge.id))
                 }
               ),
-              layout.columns.map((col) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+              layout.columns.map((col) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
                 "div",
                 {
                   className: "tw-lane-header tw-graph-col-header",
@@ -10558,15 +10922,15 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                     height: "28px"
                   },
                   children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "tw-lane-num", children: col.num }),
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "tw-lane-label", title: columnLabels[col.index], children: columnLabels[col.index] })
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-lane-num", children: col.num }),
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-lane-label", title: columnLabels[col.index], children: columnLabels[col.index] })
                   ]
                 },
                 `lane-head-${col.index}`
               )),
               layout.pills.map((pill) => {
                 const shortLabel = compactEdgePillLabel(pill.kind, demand, model, lang);
-                return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                   "div",
                   {
                     className: "tw-edge-pill-slot",
@@ -10577,7 +10941,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                       transform: "translate(-50%, -50%)",
                       maxWidth: `${pill.maxWidth}px`
                     },
-                    children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                    children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                       "button",
                       {
                         type: "button",
@@ -10596,7 +10960,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                 const { node } = placement;
                 const selected = isTargetSelected(selectedTarget, node.target);
                 const hasChips = node.repoChips.length > 0;
-                return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                   "div",
                   {
                     ref: (el) => {
@@ -10610,7 +10974,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                       width: `${placement.w}px`,
                       height: `${placement.h}px`
                     },
-                    children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+                    children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
                       SpotlightCard,
                       {
                         role: "button",
@@ -10626,17 +10990,17 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                           }
                         },
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: `tw-node-accent ${node.accent}` }),
-                          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "tw-node-body", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "tw-node-top", children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "tw-node-kicker", title: node.kicker, children: node.kicker }),
-                              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: accentBadgeClass(node.accent), children: node.statusLabel })
+                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: `tw-node-accent ${node.accent}` }),
+                          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-node-body", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-node-top", children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-node-kicker", title: node.kicker, children: node.kicker }),
+                              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: accentBadgeClass(node.accent), children: node.statusLabel })
                             ] }),
-                            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "tw-node-title", title: node.title, children: node.title }),
-                            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: `tw-node-summary ${hasChips ? "has-chips" : ""}`, title: node.summary, children: node.summary }),
-                            hasChips ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "tw-chip-row tw-node-chips", children: node.repoChips.map((chip) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "tw-repo-chip", title: chip.name, children: chip.name }, chip.name)) }) : (() => {
+                            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-node-title", title: node.title, children: node.title }),
+                            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: `tw-node-summary ${hasChips ? "has-chips" : ""}`, title: node.summary, children: node.summary }),
+                            hasChips ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-chip-row tw-node-chips", children: node.repoChips.map((chip) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-repo-chip", title: chip.name, children: chip.name }, chip.name)) }) : (() => {
                               const bar = miniBarSegments(node.accent);
-                              return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "tw-px-bar tw-node-minibar", "aria-hidden": "true", children: [0, 1, 2, 3].map((i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                              return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-px-bar tw-node-minibar", "aria-hidden": "true", children: [0, 1, 2, 3].map((i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                                 "span",
                                 {
                                   className: `tw-px-seg ${i < bar.filled ? `fill-${bar.tone}` : ""}`
@@ -10661,7 +11025,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
 }
 
 // src/ui/team/DemandWarRoom.tsx
-var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
 var DEFAULT_VISIBLE_HISTORY_ROWS = 6;
 function collectPrimaryRepoLabel(d) {
   if (d.delivery) {
@@ -10881,10 +11245,10 @@ function DemandWarRoom({
     const toggleHudFilter = (target) => {
       setStatusFilter((prev) => prev === target ? "all" : target);
     };
-    return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-home-page", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-home-inner", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-hud-toolbar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-hud cols-4", role: "tablist", "aria-label": t("filter.byStatusAria"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-home-page", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-home-inner", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-hud-toolbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-hud cols-4", role: "tablist", "aria-label": t("filter.byStatusAria"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "button",
             {
               type: "button",
@@ -10893,15 +11257,15 @@ function DemandWarRoom({
               className: `tw-px-stat ${statusFilter === "needs_you" ? "active-red" : ""}`,
               onClick: () => toggleHudFilter("needs_you"),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-stat-k tw-px-font", children: t("hud.bossAsk") }),
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-px-stat-v tw-px-font tone-red", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-stat-k tw-px-font", children: t("hud.bossAsk") }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-px-stat-v tw-px-font tone-red", children: [
                   "! ",
                   pad2(hudCounts.needsYou)
                 ] })
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "button",
             {
               type: "button",
@@ -10910,15 +11274,15 @@ function DemandWarRoom({
               className: `tw-px-stat ${statusFilter === "active" ? "active-blue" : ""}`,
               onClick: () => toggleHudFilter("active"),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-stat-k tw-px-font", children: t("hud.inBattle") }),
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-px-stat-v tw-px-font tone-blue", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-stat-k tw-px-font", children: t("hud.inBattle") }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-px-stat-v tw-px-font tone-blue", children: [
                   "\u25B6 ",
                   pad2(hudCounts.active)
                 ] })
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "button",
             {
               type: "button",
@@ -10927,15 +11291,15 @@ function DemandWarRoom({
               className: `tw-px-stat ${statusFilter === "delivered" ? "active-hp" : ""}`,
               onClick: () => toggleHudFilter("delivered"),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-stat-k tw-px-font", children: t("hud.cleared") }),
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-px-stat-v tw-px-font tone-hp", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-stat-k tw-px-font", children: t("hud.cleared") }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-px-stat-v tw-px-font tone-hp", children: [
                   "\u2713 ",
                   pad2(hudCounts.delivered)
                 ] })
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "button",
             {
               type: "button",
@@ -10944,8 +11308,8 @@ function DemandWarRoom({
               className: `tw-px-stat ${statusFilter === "idle" ? "active-slate" : ""}`,
               onClick: () => toggleHudFilter("idle"),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-stat-k tw-px-font", children: t("hud.idle") }),
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-px-stat-v tw-px-font tone-slate", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-stat-k tw-px-font", children: t("hud.idle") }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-px-stat-v tw-px-font tone-slate", children: [
                   "\u25CB ",
                   pad2(hudCounts.idle)
                 ] })
@@ -10953,8 +11317,8 @@ function DemandWarRoom({
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-filter-strip", children: [
-          statusFilter !== "all" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-filter-strip", children: [
+          statusFilter !== "all" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "button",
             {
               type: "button",
@@ -10968,7 +11332,7 @@ function DemandWarRoom({
               ]
             }
           ) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             PixelSelect,
             {
               className: "tw-select-source",
@@ -10978,7 +11342,7 @@ function DemandWarRoom({
               onChange: (v) => setSourceFilter(v)
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             PixelSelect,
             {
               className: "tw-select-owner",
@@ -10989,7 +11353,7 @@ function DemandWarRoom({
               onChange: setTeamFilter
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             "input",
             {
               type: "search",
@@ -10999,7 +11363,7 @@ function DemandWarRoom({
               onChange: (e) => setQuery(e.target.value)
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             "button",
             {
               type: "button",
@@ -11012,18 +11376,18 @@ function DemandWarRoom({
           )
         ] })
       ] }),
-      filteredDemands.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-panel", style: { alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-empty", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { style: { fontSize: 14, fontWeight: 700, color: "var(--tw-ink)" }, children: demands.length === 0 ? t("home.emptyTitle") : t("home.emptyFilteredTitle") }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-muted", children: demands.length === 0 ? t("home.emptyDesc") : t("home.emptyFilteredDesc") }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "tw-btn tw-btn-primary", onClick: onOpenNewDemand, children: t("action.newDemand") })
-      ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-quest-log", role: "list", "aria-label": t("home.listAria"), children: [
-        needsGroup.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("section", { className: "tw-quest-section", "aria-label": t("quest.needBoss"), children: needsGroup.map((d) => {
+      filteredDemands.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-panel", style: { alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-empty", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { fontSize: 14, fontWeight: 700, color: "var(--tw-ink)" }, children: demands.length === 0 ? t("home.emptyTitle") : t("home.emptyFilteredTitle") }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-muted", children: demands.length === 0 ? t("home.emptyDesc") : t("home.emptyFilteredDesc") }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "tw-btn tw-btn-primary", onClick: onOpenNewDemand, children: t("action.newDemand") })
+      ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-quest-log", role: "list", "aria-label": t("home.listAria"), children: [
+        needsGroup.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("section", { className: "tw-quest-section", "aria-label": t("quest.needBoss"), children: needsGroup.map((d) => {
           const partyTag = resolvePartyTag(d);
           const repoLabel = collectPrimaryRepoLabel(d);
           const timeStr = formatDemandTime(d.brief.updatedAt, lang);
           const tooltip = buildTooltipSummary(d);
           const isSyncing = Boolean(isNeedsYouVersionLocked(submittedDecisions, d.brief));
-          return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+          return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "div",
             {
               role: "listitem",
@@ -11042,16 +11406,16 @@ function DemandWarRoom({
                 }
               },
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-alert-top", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-badge-ex tw-px-font", children: isSyncing ? t("quest.syncingBadge") : t("quest.needBoss") }),
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip", children: partyTag }),
-                    repoLabel ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip tw-mono", children: repoLabel }) : null,
-                    d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip", children: t("home.demoBadge") }) : null
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-alert-top", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-badge-ex tw-px-font", children: isSyncing ? t("quest.syncingBadge") : t("quest.needBoss") }),
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip", children: partyTag }),
+                    repoLabel ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip tw-mono", children: repoLabel }) : null,
+                    d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip", children: t("home.demoBadge") }) : null
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-time tw-px-font", children: timeStr }),
-                    d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-time tw-px-font", children: timeStr }),
+                    d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
                       "button",
                       {
                         type: "button",
@@ -11062,34 +11426,34 @@ function DemandWarRoom({
                     ) : null
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-px-q-title", children: d.brief.title }),
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-px-alert-hint", children: t("quest.bossHint") })
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-px-q-title", children: d.brief.title }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-px-alert-hint", children: t("quest.bossHint") })
               ]
             },
             d.brief.id
           );
         }) }) : null,
-        activeGroup.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "tw-quest-section", "aria-label": t("quest.activeSection"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-sec-lbl tw-px-font", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { children: [
+        activeGroup.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "tw-quest-section", "aria-label": t("quest.activeSection"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-sec-lbl tw-px-font", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { children: [
               t("quest.activeSection"),
               " (",
               activeGroup.length,
               ")"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { children: [
               "LV.",
               activeGroup.length
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-active-list", children: activeGroup.map((d) => {
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-active-list", children: activeGroup.map((d) => {
             const partyTag = resolvePartyTag(d);
             const repoLabel = collectPrimaryRepoLabel(d);
             const progress = computeQuestProgress(d, lang);
             const metric = compactMetricLabel(d);
             const timeStr = formatDemandTime(d.brief.updatedAt, lang);
             const tooltip = buildTooltipSummary(d);
-            return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+            return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
               SpotlightCard,
               {
                 role: "listitem",
@@ -11108,28 +11472,28 @@ function DemandWarRoom({
                   }
                 },
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-q-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-q-left", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-px-avatar tw-px-font", "aria-hidden": "true", children: progress.classTag }),
-                      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-q-main", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-q-title-line", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-q-title", children: d.brief.title }),
-                          d.brief.source !== "orca-workspace" && d.brief.round > 1 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-px-chip tw-px-font", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-q-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-q-left", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-px-avatar tw-px-font", "aria-hidden": "true", children: progress.classTag }),
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-q-main", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-q-title-line", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-q-title", children: d.brief.title }),
+                          d.brief.source !== "orca-workspace" && d.brief.round > 1 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-px-chip tw-px-font", children: [
                             "R",
                             d.brief.round
                           ] }) : null,
-                          d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip", children: t("home.demoBadge") }) : null
+                          d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip", children: t("home.demoBadge") }) : null
                         ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-q-chips", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip", children: partyTag }),
-                          repoLabel ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip tw-mono", children: repoLabel }) : null
+                        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-q-chips", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip", children: partyTag }),
+                          repoLabel ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip tw-mono", children: repoLabel }) : null
                         ] })
                       ] })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-q-right", children: [
-                      metric ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip tw-mono", children: metric }) : null,
-                      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-time tw-px-font", children: timeStr }),
-                      d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-q-right", children: [
+                      metric ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip tw-mono", children: metric }) : null,
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-time tw-px-font", children: timeStr }),
+                      d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
                         "button",
                         {
                           type: "button",
@@ -11140,16 +11504,16 @@ function DemandWarRoom({
                       ) : null
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-bar-wrap", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-bar-txt tw-px-font", children: "XP" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-px-bar", "aria-label": `${progress.percent}% ${progress.stageLabel}`, children: Array.from({ length: progress.segments }, (_, i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-bar-wrap", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-bar-txt tw-px-font", children: "XP" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-px-bar", "aria-label": `${progress.percent}% ${progress.stageLabel}`, children: Array.from({ length: progress.segments }, (_, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
                       "span",
                       {
                         className: `tw-px-seg ${i < progress.filled ? `fill-${progress.tone}` : ""}`
                       },
                       i
                     )) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-px-bar-txt tw-px-font", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-px-bar-txt tw-px-font", children: [
                       progress.percent,
                       "% \xB7 ",
                       progress.stageLabel
@@ -11161,8 +11525,8 @@ function DemandWarRoom({
             );
           }) })
         ] }) : null,
-        clearedGroup.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "tw-quest-section", "aria-label": t("quest.clearedSection"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+        clearedGroup.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "tw-quest-section", "aria-label": t("quest.clearedSection"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "button",
             {
               type: "button",
@@ -11170,7 +11534,7 @@ function DemandWarRoom({
               "aria-expanded": historyExpanded,
               onClick: () => setHistoryUserCollapsed(historyExpanded),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { children: [
                   historyExpanded ? "\u25BC" : "\u25B6",
                   " ",
                   t("quest.clearedSection"),
@@ -11178,16 +11542,16 @@ function DemandWarRoom({
                   clearedGroup.length,
                   ")"
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: t("quest.logTag") })
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("quest.logTag") })
               ]
             }
           ),
-          historyExpanded ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-hist-tree", children: [
+          historyExpanded ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-hist-tree", children: [
             visibleHistoryTree.map((ownerGrp) => {
               const isOwnerOpen = !collapsedOwners.has(ownerGrp.key);
               const fullCount = fullHistoryTree.find((g) => g.key === ownerGrp.key)?.items.length ?? ownerGrp.items.length;
-              return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-hist-owner", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+              return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-hist-owner", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
                   "button",
                   {
                     type: "button",
@@ -11195,22 +11559,22 @@ function DemandWarRoom({
                     "aria-expanded": isOwnerOpen,
                     onClick: () => toggleOwnerGroup(ownerGrp.key),
                     children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-hist-owner-l", children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-hist-caret", "aria-hidden": "true", children: isOwnerOpen ? "\u25BC" : "\u25B6" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `tw-hist-prefix kind-${ownerGrp.ownerKind}`, children: ownerGrp.prefix }),
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-hist-owner-name", children: ownerGrp.ownerName })
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-hist-owner-l", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-hist-caret", "aria-hidden": "true", children: isOwnerOpen ? "\u25BC" : "\u25B6" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: `tw-hist-prefix kind-${ownerGrp.ownerKind}`, children: ownerGrp.prefix }),
+                        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-hist-owner-name", children: ownerGrp.ownerName })
                       ] }),
-                      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip tw-px-font tw-hist-count", children: fullCount })
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip tw-px-font tw-hist-count", children: fullCount })
                     ]
                   }
                 ),
-                isOwnerOpen ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-hist-children", children: ownerGrp.items.map((d, idx) => {
+                isOwnerOpen ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-hist-children", children: ownerGrp.items.map((d, idx) => {
                   const isIdle = d.brief.source === "orca-workspace";
                   const isLast = idx === ownerGrp.items.length - 1;
                   const metric = compactMetricLabel(d);
                   const timeStr = formatDemandTime(d.brief.updatedAt, lang);
                   const tooltip = buildTooltipSummary(d);
-                  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+                  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
                     "div",
                     {
                       role: "listitem",
@@ -11229,15 +11593,15 @@ function DemandWarRoom({
                         }
                       },
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-hist-row-l", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-hist-branch tw-mono", "aria-hidden": "true", children: isLast ? "\u2514\u2500" : "\u251C\u2500" }),
-                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `tw-hist-status ${isIdle ? "idle" : "done"}`, children: isIdle ? t("quest.badgeIdle") : t("quest.badgeDelivered") }),
-                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-hist-title", children: d.brief.title })
+                        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-hist-row-l", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-hist-branch tw-mono", "aria-hidden": "true", children: isLast ? "\u2514\u2500" : "\u251C\u2500" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: `tw-hist-status ${isIdle ? "idle" : "done"}`, children: isIdle ? t("quest.badgeIdle") : t("quest.badgeDelivered") }),
+                          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-hist-title", children: d.brief.title })
                         ] }),
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-hist-row-r", children: [
-                          metric ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip tw-mono", children: metric }) : null,
-                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-chip tw-px-font tw-px-mini-time", children: timeStr }),
-                          d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-hist-row-r", children: [
+                          metric ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip tw-mono", children: metric }) : null,
+                          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-chip tw-px-font tw-px-mini-time", children: timeStr }),
+                          d.brief.isDemo ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
                             "button",
                             {
                               type: "button",
@@ -11255,7 +11619,7 @@ function DemandWarRoom({
                 }) }) : null
               ] }, ownerGrp.key);
             }),
-            hasHiddenHistory ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+            hasHiddenHistory ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
               "button",
               {
                 type: "button",
@@ -11263,7 +11627,7 @@ function DemandWarRoom({
                 onClick: () => setShowAllHistory(true),
                 children: t("quest.expandAll", { count: clearedGroup.length })
               }
-            ) : showAllHistory && clearedGroup.length > DEFAULT_VISIBLE_HISTORY_ROWS && statusFilter === "all" && !query.trim() ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+            ) : showAllHistory && clearedGroup.length > DEFAULT_VISIBLE_HISTORY_ROWS && statusFilter === "all" && !query.trim() ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
               "button",
               {
                 type: "button",
@@ -11298,10 +11662,10 @@ function DemandWarRoom({
       { num: "03", lane: t("lane.03"), node: model.agentNode, highlight: false },
       { num: "04", lane: t("lane.04"), node: model.deliveryNode, highlight: current.brief.status === "needs_you" }
     ];
-    return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-narrow", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-row-between", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-narrow", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-row-between", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             "button",
             {
               type: "button",
@@ -11313,8 +11677,8 @@ function DemandWarRoom({
               children: t("action.backToList")
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-row", style: { gap: 5 }, children: [
-            hasWorkspaceLink ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-row", style: { gap: 5 }, children: [
+            hasWorkspaceLink ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
               "button",
               {
                 type: "button",
@@ -11324,16 +11688,16 @@ function DemandWarRoom({
                 children: jumpBusy ? t("action.openingWorkspace") : t("action.openWorkspace")
               }
             ) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-badge", children: model.teamName }),
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `tw-badge ${currentBadge.accent === "neutral" ? "" : `tw-badge-${currentBadge.accent}`}`, children: currentBadge.label })
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-badge", children: model.teamName }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: `tw-badge ${currentBadge.accent === "neutral" ? "" : `tw-badge-${currentBadge.accent}`}`, children: currentBadge.label })
           ] })
         ] }),
-        detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-shimmer-pill", children: t("notice.loadingDetail") }) : null,
-        jumpNotice ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: jumpNotice.kind === "ok" ? "tw-consensus-card" : "tw-conflict-box", style: { padding: "6px 10px" }, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: { fontSize: 12 }, children: jumpNotice.text }) }) : null,
-        current.brief.status === "needs_you" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-px-quest-alert", style: { marginBottom: 0 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-row-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-px-badge-ex tw-px-font", children: t("quest.needBoss") }),
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+        detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-shimmer-pill", children: t("notice.loadingDetail") }) : null,
+        jumpNotice ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: jumpNotice.kind === "ok" ? "tw-consensus-card" : "tw-conflict-box", style: { padding: "6px 10px" }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { fontSize: 12 }, children: jumpNotice.text }) }) : null,
+        current.brief.status === "needs_you" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-px-quest-alert", style: { marginBottom: 0 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-row-between", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-px-badge-ex tw-px-font", children: t("quest.needBoss") }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
               "button",
               {
                 type: "button",
@@ -11343,11 +11707,11 @@ function DemandWarRoom({
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { style: { fontSize: 12, fontWeight: 600, marginTop: 6 }, children: current.brief.question?.prompt || current.brief.title })
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { fontSize: 12, fontWeight: 600, marginTop: 6 }, children: current.brief.question?.prompt || current.brief.title })
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-vertical-stack", children: stages.map((st, idx) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { children: [
-          idx > 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-stage-connector" }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-vertical-stack", children: stages.map((st, idx) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { children: [
+          idx > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-stage-connector" }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             SpotlightCard,
             {
               role: "button",
@@ -11363,25 +11727,25 @@ function DemandWarRoom({
                 }
               },
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: `tw-node-accent ${st.node.accent}` }),
-                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-node-body", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-node-top", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-node-kicker", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: `tw-node-accent ${st.node.accent}` }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-node-body", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-node-top", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-node-kicker", children: [
                       st.num,
                       " \xB7 ",
                       st.lane
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `tw-badge ${st.node.accent === "neutral" ? "" : `tw-badge-${st.node.accent}`}`, children: st.node.statusLabel })
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: `tw-badge ${st.node.accent === "neutral" ? "" : `tw-badge-${st.node.accent}`}`, children: st.node.statusLabel })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-node-title", children: st.node.title }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-node-summary", children: st.node.summary })
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-node-title", children: st.node.title }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-node-summary", children: st.node.summary })
                 ] })
               ]
             }
           )
         ] }, st.node.id)) })
       ] }),
-      selectedTarget ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+      selectedTarget ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
         InspectorDrawer,
         {
           demand: current,
@@ -11398,11 +11762,11 @@ function DemandWarRoom({
       ) : null
     ] });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-warroom-wide", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("main", { className: "tw-stage", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-stage-header", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-row", style: { minWidth: 0, flex: 1 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-warroom-wide", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("main", { className: "tw-stage", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-stage-header", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-row", style: { minWidth: 0, flex: 1 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             "button",
             {
               type: "button",
@@ -11414,17 +11778,17 @@ function DemandWarRoom({
               children: t("action.backToList")
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-stage-title", children: current.brief.title }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-badge", children: model.teamName }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `tw-badge ${currentBadge.accent === "neutral" ? "" : `tw-badge-${currentBadge.accent}`}`, children: currentBadge.label }),
-          !model.isWorkspaceSession ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "tw-badge tw-px-font", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-stage-title", children: current.brief.title }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-badge", children: model.teamName }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: `tw-badge ${currentBadge.accent === "neutral" ? "" : `tw-badge-${currentBadge.accent}`}`, children: currentBadge.label }),
+          !model.isWorkspaceSession ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-badge tw-px-font", children: [
             "R",
             current.brief.round
           ] }) : null,
-          detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "tw-shimmer-pill", children: t("notice.loadingDetail") }) : null
+          detailLoading ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-shimmer-pill", children: t("notice.loadingDetail") }) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-row", children: [
-          current.brief.status === "needs_you" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-row", children: [
+          current.brief.status === "needs_you" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             "button",
             {
               type: "button",
@@ -11433,7 +11797,7 @@ function DemandWarRoom({
               children: t("action.decideNow")
             }
           ) : null,
-          hasWorkspaceLink ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          hasWorkspaceLink ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             "button",
             {
               type: "button",
@@ -11443,7 +11807,7 @@ function DemandWarRoom({
               children: jumpBusy ? t("action.openingWorkspace") : t("action.openWorkspace")
             }
           ) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             "button",
             {
               type: "button",
@@ -11452,7 +11816,7 @@ function DemandWarRoom({
               children: t("action.openDrawer")
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
             "button",
             {
               type: "button",
@@ -11465,11 +11829,11 @@ function DemandWarRoom({
           )
         ] })
       ] }),
-      jumpNotice ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "tw-notice", role: "status", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: jumpNotice.text }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: () => setJumpNotice(null), children: "\u2715" })
+      jumpNotice ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-notice", role: "status", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: jumpNotice.text }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: () => setJumpNotice(null), children: "\u2715" })
       ] }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "tw-stage-canvas", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-stage-canvas", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
         SwimlaneGraph,
         {
           demand: current,
@@ -11479,7 +11843,7 @@ function DemandWarRoom({
         }
       ) })
     ] }),
-    selectedTarget ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+    selectedTarget ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
       InspectorDrawer,
       {
         demand: current,
@@ -11502,7 +11866,7 @@ var import_react7 = __toESM(require_react(), 1);
 
 // src/ui/team/RepoTreeSelector.tsx
 var import_react6 = __toESM(require_react(), 1);
-var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
 function getGroupSelectionState(group, selectedPaths) {
   if (group.repos.length === 0) return "none";
   let count = 0;
@@ -11610,16 +11974,16 @@ function RepoTreeSelector({
     });
   };
   if (groups.length === 0) {
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-empty", style: { padding: "16px 12px" }, children: emptyText ?? t("tree.emptyDefault") });
+    return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-empty", style: { padding: "16px 12px" }, children: emptyText ?? t("tree.emptyDefault") });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-tree-list", children: groups.map((group) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-tree-list", children: groups.map((group) => {
     const state = getGroupSelectionState(group, selectedPaths);
     const selectedCount = group.repos.filter((r) => selectedPaths.has(r.repoPath)).length;
     const isOpen = expanded.has(group.workspacePath);
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-tree-group", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-tree-group-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-row", style: { gap: 6, minWidth: 0, flex: 1, flexWrap: "nowrap" }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-tree-group", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-tree-group-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-row", style: { gap: 6, minWidth: 0, flex: 1, flexWrap: "nowrap" }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
             "button",
             {
               type: "button",
@@ -11629,7 +11993,7 @@ function RepoTreeSelector({
               children: isOpen ? "\u25BE" : "\u25B8"
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
             "input",
             {
               type: "checkbox",
@@ -11640,7 +12004,7 @@ function RepoTreeSelector({
               onChange: () => onChangeSelected(toggleGroupSelection(group, selectedPaths))
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
             "button",
             {
               type: "button",
@@ -11648,13 +12012,13 @@ function RepoTreeSelector({
               onClick: () => toggleExpand(group.workspacePath),
               title: group.workspacePath,
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: group.kind === "folder" ? "\u{1F4C1} " : "\u2387 " }),
-                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: group.workspaceName })
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { children: group.kind === "folder" ? "\u{1F4C1} " : "\u2387 " }),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: group.workspaceName })
               ]
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
           "span",
           {
             className: `tw-badge ${state === "all" ? "tw-badge-spruce" : state === "partial" ? "tw-badge-terracotta" : ""}`,
@@ -11662,11 +12026,11 @@ function RepoTreeSelector({
           }
         )
       ] }),
-      isOpen ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "tw-tree-children", children: group.repos.map((repo) => {
+      isOpen ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-tree-children", children: group.repos.map((repo) => {
         const checked = selectedPaths.has(repo.repoPath);
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "tw-tree-repo", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("label", { className: "tw-row-between", style: { cursor: "pointer" }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "tw-row", style: { gap: 7, minWidth: 0 }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-tree-repo", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("label", { className: "tw-row-between", style: { cursor: "pointer" }, children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "tw-row", style: { gap: 7, minWidth: 0 }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
               "input",
               {
                 type: "checkbox",
@@ -11674,10 +12038,10 @@ function RepoTreeSelector({
                 onChange: () => onChangeSelected(toggleRepoSelection(repo.repoPath, selectedPaths))
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { fontWeight: 600, fontSize: 12.5 }, children: repo.repoName }),
-            !repo.isGit ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "tw-badge", children: t("tree.nonGitShort") }) : null
+            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { fontWeight: 600, fontSize: 12.5 }, children: repo.repoName }),
+            !repo.isGit ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "tw-badge", children: t("tree.nonGitShort") }) : null
           ] }) }),
-          allowTestCmd && checked && onChangeTestCmd ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          allowTestCmd && checked && onChangeTestCmd ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
             "input",
             {
               className: "tw-input",
@@ -11694,7 +12058,7 @@ function RepoTreeSelector({
 }
 
 // src/ui/team/NewDemandModal.tsx
-var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
 function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
   const { t } = useI18n();
   const defaultTeam = getActiveTeam(config);
@@ -11793,7 +12157,7 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
     resetAndClose();
   };
   const teams = config?.teams ?? [];
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
     "div",
     {
       className: "tw-modal-backdrop",
@@ -11803,17 +12167,17 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
       onClick: (e) => {
         if (e.target === e.currentTarget) resetAndClose();
       },
-      children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-modal", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-row-between", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { style: { fontSize: 15, fontWeight: 700 }, children: t("modal.title") }),
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-muted", children: t("modal.subtitle") })
+      children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-modal", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row-between", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { style: { fontSize: 15, fontWeight: 700 }, children: t("modal.title") }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-muted", children: t("modal.subtitle") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: resetAndClose, children: "\u2715" })
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: resetAndClose, children: "\u2715" })
         ] }),
-        teams.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { fontWeight: 600, fontSize: 12 }, children: t("modal.teamLabel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+        teams.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontWeight: 600, fontSize: 12 }, children: t("modal.teamLabel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
             "select",
             {
               className: "tw-select",
@@ -11822,7 +12186,7 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
                 setTeamId(e.target.value);
                 setPreview(null);
               },
-              children: teams.map((team) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("option", { value: team.id, children: t("modal.teamOption", {
+              children: teams.map((team) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: team.id, children: t("modal.teamOption", {
                 name: team.name,
                 lead: team.leadRole.botName || team.leadRole.name,
                 count: team.roles.length
@@ -11830,9 +12194,9 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
             }
           )
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { fontWeight: 600, fontSize: 12 }, children: t("modal.titleLabel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontWeight: 600, fontSize: 12 }, children: t("modal.titleLabel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
             "input",
             {
               className: "tw-input",
@@ -11845,9 +12209,9 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { fontWeight: 600, fontSize: 12 }, children: t("modal.descLabel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontWeight: 600, fontSize: 12 }, children: t("modal.descLabel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
             "textarea",
             {
               className: "tw-textarea",
@@ -11860,10 +12224,10 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-row-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { fontWeight: 600, fontSize: 12 }, children: t("modal.targetsLabel", { count: selectedPaths.size }) }),
-            selectedPaths.size > 0 ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row-between", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontWeight: 600, fontSize: 12 }, children: t("modal.targetsLabel", { count: selectedPaths.size }) }),
+            selectedPaths.size > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
               "button",
               {
                 type: "button",
@@ -11876,7 +12240,7 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
               }
             ) : null
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { style: { maxHeight: 210, overflowY: "auto" }, children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { style: { maxHeight: 210, overflowY: "auto" }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
             RepoTreeSelector,
             {
               groups: mergedGroups,
@@ -11889,27 +12253,27 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
             }
           ) })
         ] }),
-        preview ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-consensus-card", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-consensus-title", children: t("modal.previewTitle") }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-muted", children: t("modal.previewMeta", {
+        preview ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-consensus-card", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-consensus-title", children: t("modal.previewTitle") }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-muted", children: t("modal.previewMeta", {
             team: preview.demand.teamName || selectedTeam?.name || "-",
             lead: preview.demand.leadBot
           }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-code", children: preview.commandPreview.join(" ") })
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-code", children: preview.commandPreview.join(" ") })
         ] }) : null,
-        error ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-conflict-box", children: error }) : null,
-        dispatchWarning ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-conflict-box", role: "alert", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("strong", { children: t("modal.dispatchWarnTitle") }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { children: dispatchWarning.message })
+        error ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-conflict-box", children: error }) : null,
+        dispatchWarning ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-conflict-box", role: "alert", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: t("modal.dispatchWarnTitle") }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: dispatchWarning.message })
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "tw-row-between", style: { paddingTop: 4 }, children: dispatchWarning ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "tw-muted", children: t("modal.dispatchWarnHint") }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "tw-btn tw-btn-primary", onClick: resetAndClose, children: t("modal.viewCreatedBtn") })
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "tw-btn", onClick: resetAndClose, disabled: busy, children: t("action.cancel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "tw-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "tw-btn", onClick: () => void handlePreview(), disabled: busy || !title.trim(), children: busy && !preview ? t("modal.previewing") : t("modal.previewDispatchBtn") }),
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "tw-btn tw-btn-primary", onClick: () => void handleConfirm(), disabled: busy || !title.trim(), children: busy && preview ? t("modal.creating") : t("modal.confirmCreateBtn") })
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-row-between", style: { paddingTop: 4 }, children: dispatchWarning ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-muted", children: t("modal.dispatchWarnHint") }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-primary", onClick: resetAndClose, children: t("modal.viewCreatedBtn") })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn", onClick: resetAndClose, disabled: busy, children: t("action.cancel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn", onClick: () => void handlePreview(), disabled: busy || !title.trim(), children: busy && !preview ? t("modal.previewing") : t("modal.previewDispatchBtn") }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-primary", onClick: () => void handleConfirm(), disabled: busy || !title.trim(), children: busy && preview ? t("modal.creating") : t("modal.confirmCreateBtn") })
           ] })
         ] }) })
       ] })
@@ -11919,7 +12283,7 @@ function NewDemandModal({ open, client, config, groups, onClose, onCreated }) {
 
 // src/ui/team/TeamConfigView.tsx
 var import_react8 = __toESM(require_react(), 1);
-var import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
 function TeamConfigView({
   client,
   config,
@@ -12134,18 +12498,18 @@ function TeamConfigView({
     });
   };
   if (!activeTeam) {
-    return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-config-page", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-empty", children: t("config.emptyNoTeams") }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-config-page", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-empty", children: t("config.emptyNoTeams") }) });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-config-page", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-config-inner", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-config-banner", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 220 }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { style: { fontSize: 13.5 }, children: t("config.teamsTitle") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-badge", children: t("config.teamsCount", { count: draft.teams.length }) })
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-config-page", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-config-inner", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-config-banner", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 220 }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { style: { fontSize: 13.5 }, children: t("config.teamsTitle") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-badge", children: t("config.teamsCount", { count: draft.teams.length }) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-chip-row", children: draft.teams.map((team) => {
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-chip-row", children: draft.teams.map((team) => {
           const selected = team.id === activeTeam.id;
-          return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+          return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
             "button",
             {
               type: "button",
@@ -12155,16 +12519,16 @@ function TeamConfigView({
                 setSelectedRoleId(team.roles[0]?.id ?? "");
               },
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: team.name }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-badge", children: scenarioLabel(team.scenario) })
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: team.name }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-badge", children: scenarioLabel(team.scenario) })
               ]
             },
             team.id
           );
         }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", style: { gap: 8, flexWrap: "wrap" }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row", style: { gap: 8, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
           "label",
           {
             style: {
@@ -12176,7 +12540,7 @@ function TeamConfigView({
               userSelect: "none"
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                 "input",
                 {
                   type: "checkbox",
@@ -12184,12 +12548,12 @@ function TeamConfigView({
                   onChange: (e) => setSyncToBots(e.target.checked)
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("config.syncBotsToggle") })
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("config.syncBotsToggle") })
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: () => setShowTemplateMenu((v) => !v), children: t("config.newTeamBtn") }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: () => setShowTemplateMenu((v) => !v), children: t("config.newTeamBtn") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           "button",
           {
             type: "button",
@@ -12201,36 +12565,36 @@ function TeamConfigView({
         )
       ] })
     ] }),
-    showTemplateMenu ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-panel", style: { gap: 8 }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-panel-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("config.templateTitle") }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: () => setShowTemplateMenu(false), children: "\u2715" })
+    showTemplateMenu ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-panel", style: { gap: 8 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-panel-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("config.templateTitle") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: () => setShowTemplateMenu(false), children: "\u2715" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-template-grid", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "tw-template-card", onClick: () => handleAddTeam("software-dev"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: t("config.tplDevName") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-muted", children: t("config.tplDevDesc") })
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-template-grid", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "tw-template-card", onClick: () => handleAddTeam("software-dev"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("config.tplDevName") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-muted", children: t("config.tplDevDesc") })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "tw-template-card", onClick: () => handleAddTeam("stock-trading"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: t("config.tplStockName") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-muted", children: t("config.tplStockDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "tw-template-card", onClick: () => handleAddTeam("stock-trading"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("config.tplStockName") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-muted", children: t("config.tplStockDesc") })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "tw-template-card", onClick: () => handleAddTeam("custom"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: t("config.tplCustomName") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-muted", children: t("config.tplCustomDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "tw-template-card", onClick: () => handleAddTeam("custom"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("config.tplCustomName") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-muted", children: t("config.tplCustomDesc") })
         ] })
       ] })
     ] }) : null,
-    feedback ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: feedback.kind === "ok" ? "tw-consensus-card" : "tw-conflict-box", style: { padding: "7px 10px" }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontSize: 12, fontWeight: 600 }, children: feedback.text }) }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-panel", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-panel-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("config.basicInfo") }),
-        draft.teams.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: handleDeleteActiveTeam, children: t("config.deleteTeamBtn") }) : null
+    feedback ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: feedback.kind === "ok" ? "tw-consensus-card" : "tw-conflict-box", style: { padding: "7px 10px" }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { style: { fontSize: 12, fontWeight: 600 }, children: feedback.text }) }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-panel", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-panel-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("config.basicInfo") }),
+        draft.teams.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: handleDeleteActiveTeam, children: t("config.deleteTeamBtn") }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: `tw-team-meta-row ${narrow ? "narrow" : ""}`, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontSize: 11.5, fontWeight: 600 }, children: t("config.teamNameLabel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: `tw-team-meta-row ${narrow ? "narrow" : ""}`, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { style: { fontSize: 11.5, fontWeight: 600 }, children: t("config.teamNameLabel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
             "input",
             {
               className: "tw-input",
@@ -12239,25 +12603,25 @@ function TeamConfigView({
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontSize: 11.5, fontWeight: 600 }, children: t("config.scenarioLabel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { style: { fontSize: 11.5, fontWeight: 600 }, children: t("config.scenarioLabel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
             "select",
             {
               className: "tw-select",
               value: activeTeam.scenario,
               onChange: (e) => mutateActiveTeam((team) => ({ ...team, scenario: e.target.value })),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: "software-dev", children: t("config.scenarioDev") }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: "stock-trading", children: t("config.scenarioStock") }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: "custom", children: t("config.scenarioCustom") })
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: "software-dev", children: t("config.scenarioDev") }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: "stock-trading", children: t("config.scenarioStock") }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: "custom", children: t("config.scenarioCustom") })
               ]
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontSize: 11.5, fontWeight: 600 }, children: t("config.teamDescLabel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { style: { fontSize: 11.5, fontWeight: 600 }, children: t("config.teamDescLabel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
             "input",
             {
               className: "tw-input",
@@ -12269,16 +12633,16 @@ function TeamConfigView({
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: `tw-config-grid ${narrow ? "narrow" : ""}`, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-panel", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-panel-title", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("config.leadAndRoles") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: handleAddRole, children: t("config.addRoleBtn") })
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: `tw-config-grid ${narrow ? "narrow" : ""}`, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-panel", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-panel-title", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("config.leadAndRoles") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: handleAddRole, children: t("config.addRoleBtn") })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-lead-box", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-badge tw-badge-terracotta", children: t("config.leadBadge") }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-lead-box", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row-between", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-badge tw-badge-terracotta", children: t("config.leadBadge") }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
               "button",
               {
                 type: "button",
@@ -12292,8 +12656,8 @@ function TeamConfigView({
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", style: { gap: 8 }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row", style: { gap: 8 }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
               "input",
               {
                 className: "tw-input",
@@ -12306,7 +12670,7 @@ function TeamConfigView({
                 }))
               }
             ),
-            bots.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+            bots.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
               "select",
               {
                 className: "tw-select",
@@ -12317,18 +12681,18 @@ function TeamConfigView({
                   leadRole: { ...team.leadRole, botName: e.target.value }
                 })),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: "", children: t("config.leadBotSelectPlaceholder") }),
-                  bots.map((b) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("option", { value: b.name, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: "", children: t("config.leadBotSelectPlaceholder") }),
+                  bots.map((b) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("option", { value: b.name, children: [
                     b.name,
                     b.agent ? ` (${b.agent})` : ""
                   ] }, b.id)),
-                  activeTeam.leadRole.botName && !bots.some((b) => b.name === activeTeam.leadRole.botName) ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("option", { value: activeTeam.leadRole.botName, children: [
+                  activeTeam.leadRole.botName && !bots.some((b) => b.name === activeTeam.leadRole.botName) ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("option", { value: activeTeam.leadRole.botName, children: [
                     activeTeam.leadRole.botName,
                     t("config.customSuffix")
                   ] }) : null
                 ]
               }
-            ) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+            ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
               "input",
               {
                 className: "tw-input",
@@ -12342,7 +12706,7 @@ function TeamConfigView({
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
             "input",
             {
               className: "tw-input",
@@ -12355,12 +12719,12 @@ function TeamConfigView({
             }
           )
         ] }),
-        offerDraft ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-consensus-card", style: { gap: 8 }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-consensus-title", children: t("config.offerTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: () => setOfferDraft(null), children: "\u2715" })
+        offerDraft ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-consensus-card", style: { gap: 8 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row-between", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-consensus-title", children: t("config.offerTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: () => setOfferDraft(null), children: "\u2715" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
             "input",
             {
               className: "tw-input",
@@ -12369,7 +12733,7 @@ function TeamConfigView({
               onChange: (e) => setOfferDraft((p) => p ? { ...p, name: e.target.value, preview: null } : null)
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
             "input",
             {
               className: "tw-input",
@@ -12378,12 +12742,12 @@ function TeamConfigView({
               onChange: (e) => setOfferDraft((p) => p ? { ...p, purpose: e.target.value, preview: null } : null)
             }
           ),
-          offerDraft.preview ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-code", children: offerDraft.preview.commandPreview.join(" ") }) : null,
-          offerDraft.resultMsg ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-muted", children: offerDraft.resultMsg }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row-between", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-muted", children: t("config.offerHint") }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+          offerDraft.preview ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-code", children: offerDraft.preview.commandPreview.join(" ") }) : null,
+          offerDraft.resultMsg ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-muted", children: offerDraft.resultMsg }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row-between", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-muted", children: t("config.offerHint") }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                 "button",
                 {
                   type: "button",
@@ -12393,7 +12757,7 @@ function TeamConfigView({
                   children: t("config.offerPreviewBtn")
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                 "button",
                 {
                   type: "button",
@@ -12406,21 +12770,21 @@ function TeamConfigView({
             ] })
           ] })
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: activeTeam.roles.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-empty", style: { padding: "16px 10px" }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("config.noRoles") }) }) : activeTeam.roles.map((role, idx) => {
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: activeTeam.roles.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-empty", style: { padding: "16px 10px" }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("config.noRoles") }) }) : activeTeam.roles.map((role, idx) => {
           const selected = role.id === activeRole?.id;
-          return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+          return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
             SpotlightCard,
             {
               className: `tw-role-card ${selected ? "active" : ""}`,
               onClick: () => setSelectedRoleId(role.id),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row-between", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "tw-badge tw-px-font", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row-between", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row", style: { gap: 6 }, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "tw-badge tw-px-font", children: [
                       "#",
                       idx + 1
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                       "input",
                       {
                         className: "tw-input",
@@ -12431,8 +12795,8 @@ function TeamConfigView({
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row", style: { gap: 4 }, onClick: (e) => e.stopPropagation(), children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row", style: { gap: 4 }, onClick: (e) => e.stopPropagation(), children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                       "button",
                       {
                         type: "button",
@@ -12443,7 +12807,7 @@ function TeamConfigView({
                         children: "\u2191"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                       "button",
                       {
                         type: "button",
@@ -12454,7 +12818,7 @@ function TeamConfigView({
                         children: "\u2193"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                       "button",
                       {
                         type: "button",
@@ -12466,7 +12830,7 @@ function TeamConfigView({
                     )
                   ] })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                   "input",
                   {
                     className: "tw-input",
@@ -12477,8 +12841,8 @@ function TeamConfigView({
                     onChange: (e) => handleUpdateRole(role.id, { responsibility: e.target.value })
                   }
                 ),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-row-between", style: { gap: 6 }, onClick: (e) => e.stopPropagation(), children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-row-between", style: { gap: 6 }, onClick: (e) => e.stopPropagation(), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
                     "select",
                     {
                       className: "tw-select",
@@ -12492,12 +12856,12 @@ function TeamConfigView({
                         });
                       },
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: "virtual-worker", children: t("config.modeVirtual") }),
-                        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: "existing-bot", children: t("config.modeExistingBot") })
+                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: "virtual-worker", children: t("config.modeVirtual") }),
+                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: "existing-bot", children: t("config.modeExistingBot") })
                       ]
                     }
                   ),
-                  role.bindingMode === "existing-bot" ? bots.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+                  role.bindingMode === "existing-bot" ? bots.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
                     "select",
                     {
                       className: "tw-select",
@@ -12505,11 +12869,11 @@ function TeamConfigView({
                       value: role.boundBotName ?? "",
                       onChange: (e) => handleUpdateRole(role.id, { boundBotName: e.target.value || null }),
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: "", children: t("config.selectBotPlaceholder") }),
-                        bots.map((b) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("option", { value: b.name, children: b.name }, b.id))
+                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: "", children: t("config.selectBotPlaceholder") }),
+                        bots.map((b) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("option", { value: b.name, children: b.name }, b.id))
                       ]
                     }
-                  ) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                  ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                     "input",
                     {
                       className: "tw-input",
@@ -12518,7 +12882,7 @@ function TeamConfigView({
                       value: role.boundBotName ?? "",
                       onChange: (e) => handleUpdateRole(role.id, { boundBotName: e.target.value || null })
                     }
-                  ) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                  ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                     "button",
                     {
                       type: "button",
@@ -12528,26 +12892,26 @@ function TeamConfigView({
                     }
                   )
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-chip-row", children: role.repos.length > 0 ? role.repos.map((r) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-repo-chip", children: r.repoName }, r.repoPath)) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "tw-muted", children: t("config.roleNoRepos") }) })
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-chip-row", children: role.repos.length > 0 ? role.repos.map((r) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-repo-chip", children: r.repoName }, r.repoPath)) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-muted", children: t("config.roleNoRepos") }) })
               ]
             },
             role.id
           );
         }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-panel", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-panel-title", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-panel", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-panel-title", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
             t("config.bindDirsTitle"),
             " ",
             activeRole ? `\u2192 ${activeRole.name}` : t("config.bindDirsOptional")
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: () => void onRescan(), disabled: scanning, children: scanning ? t("config.scanningBtn") : t("config.rescanBtn") })
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "tw-btn tw-btn-sm", onClick: () => void onRescan(), disabled: scanning, children: scanning ? t("config.scanningBtn") : t("config.rescanBtn") })
         ] }),
-        !activeRole ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "tw-empty", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { children: t("config.selectRolePrompt") }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "tw-muted", children: t("config.selectRoleHint") })
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        !activeRole ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-empty", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { children: t("config.selectRolePrompt") }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-muted", children: t("config.selectRoleHint") })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           RepoTreeSelector,
           {
             groups: mergedGroups,
@@ -12565,7 +12929,7 @@ function TeamConfigView({
 }
 
 // src/ui/team/TeamWorkbenchApp.tsx
-var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
 var THEME_STORAGE_KEY = "team-workbench:theme-pref";
 var LANG_STORAGE_KEY = "team-workbench:lang";
 function readStoredThemePref() {
@@ -12770,18 +13134,18 @@ function TeamWorkbenchApp({ client, surface }) {
     setBannerNotice(t("notice.fullscreenHint"));
   };
   const needsYouCount = snapshot?.stats.needsYouCount ?? 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(I18nContext.Provider, { value: i18nValue, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-shell", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("header", { className: `tw-topbar ${narrow ? "narrow" : ""}`, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-topbar-left", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-brand", title: `${t("brand.guild")} \xB7 ${t("brand.sub")}`, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-brand-mark tw-px-font", "aria-hidden": "true", children: "OW" }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-brand-copy", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-brand-title tw-px-font", children: t("brand.guild") }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-brand-sub", children: t("brand.sub") })
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(I18nContext.Provider, { value: i18nValue, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "tw-shell", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("header", { className: `tw-topbar ${narrow ? "narrow" : ""}`, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "tw-topbar-left", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "tw-brand", title: `${t("brand.guild")} \xB7 ${t("brand.sub")}`, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "tw-brand-mark tw-px-font", "aria-hidden": "true", children: "OW" }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "tw-brand-copy", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "tw-brand-title tw-px-font", children: t("brand.guild") }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "tw-brand-sub", children: t("brand.sub") })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("nav", { className: "tw-px-nav", "aria-label": t("nav.warroom"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("nav", { className: "tw-px-nav", "aria-label": t("nav.warroom"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
             "button",
             {
               type: "button",
@@ -12791,12 +13155,12 @@ function TeamWorkbenchApp({ client, surface }) {
                 setSelectedDemandId(null);
               },
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("nav.warroom") }),
-                needsYouCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-count-dot tw-px-font", children: needsYouCount }) : null
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t("nav.warroom") }),
+                needsYouCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "tw-count-dot tw-px-font", children: needsYouCount }) : null
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
             "button",
             {
               type: "button",
@@ -12810,8 +13174,8 @@ function TeamWorkbenchApp({ client, surface }) {
           )
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-top-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "tw-top-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "button",
           {
             type: "button",
@@ -12820,7 +13184,7 @@ function TeamWorkbenchApp({ client, surface }) {
             children: t("action.newDemand")
           }
         ),
-        surface === "panel" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        surface === "panel" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
           "button",
           {
             type: "button",
@@ -12829,12 +13193,12 @@ function TeamWorkbenchApp({ client, surface }) {
             title: t("action.fullscreenTitle"),
             "aria-label": t("action.fullscreen"),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u2197" }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-btn-label", children: t("action.fullscreen") })
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "\u2197" }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "tw-btn-label", children: t("action.fullscreen") })
             ]
           }
         ) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "button",
           {
             type: "button",
@@ -12845,7 +13209,7 @@ function TeamWorkbenchApp({ client, surface }) {
             children: lang === "zh" ? "EN" : "\u4E2D"
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
           "button",
           {
             type: "button",
@@ -12854,16 +13218,16 @@ function TeamWorkbenchApp({ client, surface }) {
             title: t("action.themeToggleTitle"),
             "aria-label": t("action.themeToggleTitle"),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: effectiveTheme === "light" ? "\u2600" : "\u263E" }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "tw-btn-label", children: effectiveTheme === "light" ? t("action.themeLight") : t("action.themeDark") })
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: effectiveTheme === "light" ? "\u2600" : "\u263E" }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "tw-btn-label", children: effectiveTheme === "light" ? t("action.themeLight") : t("action.themeDark") })
             ]
           }
         )
       ] })
     ] }),
-    connError || connStatus === "offline" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-conn-banner", role: "status", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: connError ? t("notice.connError", { message: connError }) : t("notice.connOffline") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    connError || connStatus === "offline" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "tw-conn-banner", role: "status", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: connError ? t("notice.connError", { message: connError }) : t("notice.connOffline") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
         "button",
         {
           type: "button",
@@ -12873,11 +13237,11 @@ function TeamWorkbenchApp({ client, surface }) {
         }
       )
     ] }) : null,
-    bannerNotice ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "tw-notice", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: bannerNotice }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: () => setBannerNotice(null), children: "\u2715" })
+    bannerNotice ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "tw-notice", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: bannerNotice }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "tw-btn tw-btn-ghost tw-btn-sm", onClick: () => setBannerNotice(null), children: "\u2715" })
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-body", children: view === "warroom" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "tw-body", children: view === "warroom" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       DemandWarRoom,
       {
         snapshot,
@@ -12891,7 +13255,7 @@ function TeamWorkbenchApp({ client, surface }) {
         onRefresh: refreshSnapshot,
         onOpenNewDemand: () => setNewDemandOpen(true)
       }
-    ) : config ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    ) : config ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       TeamConfigView,
       {
         client,
@@ -12903,8 +13267,8 @@ function TeamWorkbenchApp({ client, surface }) {
         onRescan: scanRepos,
         onConfigSaved: (saved) => setConfig(saved)
       }
-    ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "tw-empty", style: { width: "100%", justifyContent: "center" }, children: t("notice.loadingConfig") }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "tw-empty", style: { width: "100%", justifyContent: "center" }, children: t("notice.loadingConfig") }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       NewDemandModal,
       {
         open: newDemandOpen,
@@ -12923,13 +13287,13 @@ function TeamWorkbenchApp({ client, surface }) {
 }
 
 // src/ui/App.tsx
-var import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
 function App({ client, surface }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(TeamWorkbenchApp, { client, surface });
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(TeamWorkbenchApp, { client, surface });
 }
 
 // src/ui/main.tsx
-var import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
 function boot() {
   const root = document.getElementById("root");
   if (!root) return;
@@ -12940,7 +13304,7 @@ function boot() {
     return;
   }
   (0, import_client.createRoot)(root).render(
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(import_react10.StrictMode, { children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(App, { client, surface }) })
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(import_react10.StrictMode, { children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(App, { client, surface }) })
   );
 }
 boot();

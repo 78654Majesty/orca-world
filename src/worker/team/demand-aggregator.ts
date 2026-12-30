@@ -444,14 +444,28 @@ export class DemandAggregator {
           (enriched.brief.teamId ? config.teams.find((t) => t.id === enriched.brief.teamId) : null) ??
           findStrictTeamForBot(config.teams, item?.owner?.name || item?.assignee?.name || enriched.brief.leadBot || '')
         const extracted = extractItemDetailRecords(item, events, enriched.brief, matchedTeam)
+        const localItemNotes = await this.readItemOwnerNotes(enriched.brief.itemUid, enriched.brief.itemNumber)
         if (enriched.brief.source === 'orca-bot') {
-          if (extracted.discussions.length > 0) enriched.discussions = extracted.discussions
+          if (extracted.discussions.length > 0 || localItemNotes.length > 0) {
+            const seenIds = new Set<string>()
+            const combined: DiscussionEntry[] = []
+            for (const d of [...extracted.discussions, ...localItemNotes]) {
+              if (seenIds.has(d.id)) continue
+              seenIds.add(d.id)
+              combined.push(d)
+            }
+            combined.sort((a, b) => a.ts - b.ts)
+            enriched.discussions = combined
+          }
           if (extracted.workLedger.length > 0) enriched.workLedger = extracted.workLedger
         } else {
-          // Merged team demand: append any non-duplicate item events
+          // Merged team demand: append any non-duplicate item events & owner notes
           const existingDiscIds = new Set(enriched.discussions.map((d) => d.id))
-          for (const d of extracted.discussions) {
-            if (!existingDiscIds.has(d.id)) enriched.discussions.push(d)
+          for (const d of [...extracted.discussions, ...localItemNotes]) {
+            if (!existingDiscIds.has(d.id)) {
+              existingDiscIds.add(d.id)
+              enriched.discussions.push(d)
+            }
           }
           const existingLedgerIds = new Set(enriched.workLedger.map((w) => w.id))
           for (const w of extracted.workLedger) {
@@ -1396,6 +1410,25 @@ export class DemandAggregator {
     return { item: latestItem, events: allEvents }
   }
 
+  private async readItemOwnerNotes(itemUid?: string, itemNumber?: number): Promise<DiscussionEntry[]> {
+    const keys: string[] = []
+    if (itemUid?.trim()) keys.push(itemUid.trim().replace(/[^A-Za-z0-9._-]/g, '_'))
+    if (typeof itemNumber === 'number' && Number.isInteger(itemNumber) && itemNumber > 0) {
+      keys.push(`item-${itemNumber}`)
+    }
+    const out: DiscussionEntry[] = []
+    const seen = new Set<string>()
+    for (const k of keys) {
+      const rows = await readJsonlSafe<DiscussionEntry>(join(this.getTeamHome(), 'item-notes', `${k}.jsonl`))
+      for (const r of rows) {
+        if (!r?.id || seen.has(r.id)) continue
+        seen.add(r.id)
+        out.push(r)
+      }
+    }
+    return out
+  }
+
   private updateStatusBar(activeCount: number, needsYouCount: number): void {
     if (!this.host || !this.host.has('statusBar.update')) return
     const tone = needsYouCount > 0 ? 'warning' : activeCount > 0 ? 'success' : 'neutral'
@@ -2001,24 +2034,33 @@ function buildBotChatDemand(
   const rawAgentType = liveAgent?.agentType?.trim() || ''
 
   const discussions: DiscussionEntry[] = []
+  const chatId = chat.id?.trim() || undefined
   if (lastAsked) {
+    const parsedAsked = extractAttachmentPaths(sanitizeMarkdownContent(lastAsked, 4000))
     discussions.push({
       id: `${id}-asked`,
       ts: createdAt,
       role: 'owner',
       author: '你',
       phase: 'brief',
-      content: cleanSummaryText(lastAsked, 400)
+      content: parsedAsked.text || cleanSummaryText(lastAsked, 400),
+      ...(chatId ? { chatId } : {}),
+      botName,
+      ...(parsedAsked.attachments.length > 0 ? { attachments: parsedAsked.attachments } : {})
     })
   }
   if (lastSaid) {
+    const parsedSaid = extractAttachmentPaths(sanitizeMarkdownContent(lastSaid, 8000))
     discussions.push({
       id: `${id}-said`,
       ts: updatedAt,
       role: botName,
       author: botName,
       phase: status === 'delivered' ? 'decision' : 'discuss',
-      content: cleanSummaryText(lastSaid, 600)
+      content: parsedSaid.text || cleanSummaryText(lastSaid, 600),
+      ...(chatId ? { chatId } : {}),
+      botName,
+      ...(parsedSaid.attachments.length > 0 ? { attachments: parsedSaid.attachments } : {})
     })
   }
 
@@ -2172,6 +2214,39 @@ function buildWorkspaceDemand(ws: OrcaWorktreePsRaw): DemandSnapshot {
   }
 }
 
+/** Extracts Orca `@"/abs/path/file.md"` file references while preserving surrounding Markdown prose. */
+export function extractAttachmentPaths(raw: string): { text: string; attachments: string[] } {
+  const attachments: string[] = []
+  const seen = new Set<string>()
+  const text = raw
+    .replace(/@"([^"\r\n]+)"/g, (_match, filePath: string) => {
+      const cleaned = filePath.trim()
+      if (cleaned && !seen.has(cleaned)) {
+        seen.add(cleaned)
+        attachments.push(cleaned)
+      }
+      return ''
+    })
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return { text, attachments }
+}
+
+/** Preserves full Markdown structure and newlines for detail views while stripping internal machine IDs. */
+export function sanitizeMarkdownContent(raw: string, maxLen = 16_000): string {
+  const cleaned = raw
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::\S+/gi, '')
+    .replace(/\borca_session_id:[0-9a-f-]+\b/gi, '')
+    .replace(/\b(?:ctx|task|structworker)_[A-Za-z0-9_-]+\b/gi, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  if (cleaned.length <= maxLen) return cleaned
+  return cleaned.slice(0, maxLen) + '\n…'
+}
+
+const OWNER_PREFIX_RE = /^(?:\[(?:owner|主人|老板)\]|【(?:owner|主人|老板)】)\s*/i
+
 function extractItemDetailRecords(
   item: OrcaBotItemRaw | undefined,
   events: OrcaBotItemEventRaw[],
@@ -2179,6 +2254,7 @@ function extractItemDetailRecords(
   team: TeamDefinition | null = null
 ): { discussions: DiscussionEntry[]; workLedger: WorkLedgerEntry[] } {
   const ownerName = item?.owner?.name || item?.assignee?.name || brief.leadBot || 'Bot'
+  const fallbackChatId = item?.chat?.id?.trim() || undefined
   const discussions: DiscussionEntry[] = []
   const workLedger: WorkLedgerEntry[] = []
 
@@ -2196,45 +2272,61 @@ function extractItemDetailRecords(
     const evId = ev.id || `ev-${idx}`
     const ts = typeof ev.at === 'number' ? ev.at : brief.updatedAt
     const actor = resolveEventActor(ev.actor)
+    const evChatId = ev.actor?.chatId?.trim() || fallbackChatId
     const kind = (ev.kind || '').toLowerCase()
 
     if (kind === 'made') {
-      const content = cleanSummaryText(ev.data?.doneMeans || ev.data?.description || ev.data?.title || brief.title, 800)
-      if (content) {
+      const rawText = sanitizeMarkdownContent(ev.data?.doneMeans || ev.data?.description || ev.data?.title || brief.title, 16_000)
+      const { text, attachments } = extractAttachmentPaths(rawText)
+      if (text || attachments.length > 0) {
         discussions.push({
           id: `${brief.id}-${evId}`,
           ts,
           role: actor,
           author: actor,
           phase: 'brief',
-          content
+          content: text || brief.title,
+          ...(evChatId ? { chatId: evChatId } : {}),
+          botName: ownerName,
+          ...(attachments.length > 0 ? { attachments } : {})
         })
       }
     } else if (kind === 'commented' || kind === 'comment') {
-      const content = cleanSummaryText(ev.data?.text || ev.data?.note || '', 1200)
-      if (content) {
+      const rawComment = sanitizeMarkdownContent(ev.data?.text || ev.data?.note || '', 16_000)
+      const isOwnerReply = Boolean(ev.data?.answers) || OWNER_PREFIX_RE.test(rawComment)
+      const stripped = isOwnerReply ? rawComment.replace(OWNER_PREFIX_RE, '').trim() : rawComment
+      const { text, attachments } = extractAttachmentPaths(stripped)
+      if (text || attachments.length > 0) {
         discussions.push({
           id: `${brief.id}-${evId}`,
           ts,
-          role: actor,
-          author: actor,
-          phase: 'discuss',
-          content
+          role: isOwnerReply ? 'owner' : actor,
+          author: isOwnerReply ? '你' : actor,
+          phase: isOwnerReply ? 'decision' : 'discuss',
+          content: text,
+          ...(evChatId ? { chatId: evChatId } : {}),
+          botName: ownerName,
+          ...(attachments.length > 0 ? { attachments } : {})
         })
       }
     } else if (kind === 'answered' || kind === 'asked' || kind === 'question') {
-      const content = cleanSummaryText(
-        [ev.data?.option ? `选择：${ev.data.option}` : '', ev.data?.text || ev.data?.prompt || ''].filter(Boolean).join(' · '),
-        800
+      const rawAns = sanitizeMarkdownContent(
+        [ev.data?.option ? `选择：${ev.data.option}` : '', ev.data?.text || ev.data?.prompt || ''].filter(Boolean).join('\n'),
+        16_000
       )
-      if (content) {
+      const { text, attachments } = extractAttachmentPaths(rawAns)
+      const isOwnerAns = kind === 'answered' || ev.actor?.kind === 'owner' || ev.actor?.kind === 'user'
+      if (text || attachments.length > 0) {
         discussions.push({
           id: `${brief.id}-${evId}`,
           ts,
-          role: actor,
-          author: actor,
+          role: isOwnerAns ? 'owner' : actor,
+          author: isOwnerAns ? '你' : actor,
           phase: 'decision',
-          content
+          content: text,
+          ...(evChatId ? { chatId: evChatId } : {}),
+          botName: ownerName,
+          ...(attachments.length > 0 ? { attachments } : {})
         })
       }
     } else if (kind === 'status') {
@@ -2269,16 +2361,21 @@ function extractItemDetailRecords(
       ...(attributed.executorTag ? { tag: attributed.executorTag } : {})
     })
     if (l.report?.body?.trim()) {
+      const rawReport = sanitizeMarkdownContent(
+        l.report.subject ? `### ${l.report.subject}\n\n${l.report.body}` : l.report.body,
+        16_000
+      )
+      const { text, attachments } = extractAttachmentPaths(rawReport)
       discussions.push({
         id: `${brief.id}-report-${idx}`,
         ts,
         role: attributed.role,
         author: attributed.author,
         phase: 'decision',
-        content: cleanSummaryText(
-          l.report.subject ? `${l.report.subject}\n${l.report.body}` : l.report.body,
-          1000
-        )
+        content: text,
+        ...(fallbackChatId ? { chatId: fallbackChatId } : {}),
+        botName: ownerName,
+        ...(attachments.length > 0 ? { attachments } : {})
       })
     }
   }
