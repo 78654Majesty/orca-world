@@ -4986,6 +4986,7 @@ function renderBotSoulManagedBlock(botName, assignments, teamHome) {
   }
   lines.push("### \u5C0F\u961F\u534F\u4F5C\u7EA6\u5B9A");
   lines.push("- `virtual-worker` \u89D2\u8272\u662F\u8F7B\u91CF\u6309\u9700\u5206\u5DE5\uFF08\u4E0D\u4F1A\u51FA\u73B0\u5728 `orca bot list` \u7684\u5E38\u9A7B\u5217\u8868\u91CC\uFF09\uFF1B\u9700\u8981\u5E76\u884C\u843D\u5730\u65F6\u7531\u603B\u63A7\u6309\u9700\u901A\u8FC7 `orca orchestration worker-start` \u6D3E\u53D1 Worker\uFF0C\u6216\u5728\u65B9\u6848\u9636\u6BB5\u6309\u89D2\u8272\u89C6\u89D2\u9010\u4E00\u8BC4\u5BA1\u3002");
+  lines.push("- **\u6D3E\u53D1\u6807\u9898\u89C4\u8303\uFF08\u91CD\u8981\uFF09**\uFF1A\u4F7F\u7528 `orca orchestration worker-start` \u6D3E\u53D1\u865A\u62DF\u89D2\u8272\u4EFB\u52A1\u65F6\uFF0C\u6807\u9898**\u5FC5\u987B\u4EE5 `[\u89D2\u8272\u540D]` \u5F00\u5934**\uFF08\u4F8B\u5982 `[\u4EA7\u54C1] ...`\u3001`[\u7814\u53D1] ...`\u3001`[\u6D4B\u8BD5] ...`\u3001`[\u5B89\u5168] ...`\uFF09\uFF0C\u4EE5\u4FBF OrcaWorld \u7CBE\u786E\u5C06\u6267\u884C\u8FDB\u5C55\u4E0E\u62A5\u544A\u5F52\u5C5E\u5230\u5BF9\u5E94\u89D2\u8272\u6CF3\u9053\u3002");
   lines.push("- \u89D2\u8272\u672A\u5355\u72EC\u52FE\u9009\u4ED3\u5E93\u65F6\uFF0C\u9ED8\u8BA4\u7EE7\u627F\u6240\u5C5E\u5C0F\u961F\u5DF2\u7ED1\u5B9A\u7684\u5168\u90E8\u9879\u76EE\u4ED3\u5E93\u3002");
   lines.push("- \u65E0\u8BBA\u662F\u76F4\u63A5\u79C1\u804A\u8FD8\u662F\u901A\u8FC7 OrcaWorld \u53D1\u8D77\u9700\u6C42\uFF0C\u9047\u5230\u590D\u6742\u4EA4\u4ED8\u4EFB\u52A1\u65F6\u4F18\u5148\u62C6\u89E3\u5206\u5DE5\u3001\u660E\u786E\u9A8C\u6536\u6807\u51C6\uFF0C\u5E76\u5728\u5173\u952E\u8282\u70B9\u901A\u8FC7 Orca Item / Needs You \u8BF7\u4E3B\u4EBA\u62CD\u677F\u3002");
   lines.push(BOT_SOUL_SYNC_END);
@@ -5260,7 +5261,9 @@ var DemandAggregator = class {
           }
           enriched.brief.question = pendingQ;
         }
-        const extracted = extractItemDetailRecords(item, events, enriched.brief);
+        const { config } = await this.configMgr.loadConfig();
+        const matchedTeam = (enriched.brief.teamId ? config.teams.find((t) => t.id === enriched.brief.teamId) : null) ?? findStrictTeamForBot(config.teams, item?.owner?.name || item?.assignee?.name || enriched.brief.leadBot || "");
+        const extracted = extractItemDetailRecords(item, events, enriched.brief, matchedTeam);
         if (enriched.brief.source === "orca-bot") {
           if (extracted.discussions.length > 0) enriched.discussions = extracted.discussions;
           if (extracted.workLedger.length > 0) enriched.workLedger = extracted.workLedger;
@@ -5870,14 +5873,18 @@ var DemandAggregator = class {
         const matchedTeam = findStrictTeamForBot(teams, botName);
         const teamId = matchedTeam?.id;
         const teamName = matchedTeam?.name ?? (botName || void 0);
-        const workLedger = (item.links ?? []).filter((l) => l.kind === "dispatch" && (l.latest || l.ref)).map((l, idx) => ({
-          id: `link-${item.number}-${idx}`,
-          ts: l.settledAt ?? l.startedAt ?? updatedAt,
-          role: normalizeAuthorLabel(l.agent, l.title),
-          step: humanizeStateLabel(l.state),
-          summary: cleanSummaryText(l.report?.subject || l.title || "\u6267\u884C\u534F\u4F5C\u4EFB\u52A1", 200),
-          ...l.latest || l.ref ? { tag: l.latest || l.ref } : {}
-        }));
+        const workLedger = (item.links ?? []).filter((l) => l.kind === "dispatch" && (l.latest || l.ref)).map((l, idx) => {
+          const attributed = resolveDispatchRoleAttribution(l, matchedTeam);
+          const summaryText = l.title && l.report?.subject && !l.report.subject.includes(l.title) ? `${l.title} \xB7 ${l.report.subject}` : l.report?.subject || l.title || "\u6267\u884C\u534F\u4F5C\u4EFB\u52A1";
+          return {
+            id: `link-${item.number}-${idx}`,
+            ts: l.settledAt ?? l.startedAt ?? updatedAt,
+            role: attributed.role,
+            step: humanizeStateLabel(l.state),
+            summary: cleanSummaryText(summaryText, 220),
+            ...attributed.executorTag ? { tag: attributed.executorTag } : l.latest || l.ref ? { tag: l.latest || l.ref } : {}
+          };
+        });
         const discussions = [];
         const descText = (item.description || item.doneMeans || "").trim();
         if (descText) {
@@ -6267,6 +6274,95 @@ function isMachineId(raw) {
   if (s.includes("::/")) return true;
   return false;
 }
+var ROLE_FAMILY_PATTERNS = [
+  {
+    roleNameRe: /产品|pm|product/i,
+    textRe: /产品|需求分析|交互|原型|prd|product|ux|ui/i
+  },
+  {
+    roleNameRe: /研发|开发|架构|后端|前端|dev|eng|cto|backend|frontend/i,
+    textRe: /研发|架构|开发|后端|前端|接口|代码|重构|实现|architecture|backend|frontend|engineer|implement|code|\bdev\b/i
+  },
+  {
+    roleNameRe: /测试|质量|qa|test/i,
+    textRe: /测试|回归|验收|用例|压测|pytest|unittest|\bqa\b|\btest\b|verify/i
+  },
+  {
+    roleNameRe: /安全|风控|sec|security|risk/i,
+    textRe: /安全|注入|渗透|合规|审计|风控|security|audit|risk|injection/i
+  },
+  {
+    roleNameRe: /数据|回测|策略|盘面|data|quant|backtest/i,
+    textRe: /数据|采集|行情|回测|因子|策略|quant|backtest|market/i
+  }
+];
+function resolveDispatchRoleAttribution(link, team) {
+  const title = (link.title || "").trim();
+  const subject = (link.report?.subject || "").trim();
+  const combined = `${title} ${subject}`.trim();
+  const rawAgentClean = (() => {
+    const stripped = (link.agent || "").trim().replace(/^(?:orca_session_id:|bot:|agent:)/i, "");
+    if (!stripped || isMachineId(stripped)) return "";
+    const lower = stripped.toLowerCase();
+    if (lower === "worker") return "";
+    return KNOWN_AGENT_NAMES[lower] || stripped;
+  })();
+  const roles = team ? [...team.roles].sort((a, b) => a.order - b.order) : [];
+  let matchedRole = null;
+  const prefixMatch = title.match(/^(?:\[([^\]]{1,24})\]|【([^】]{1,24})】|([^:：\s]{1,16})[:：])/);
+  const explicitPrefix = (prefixMatch?.[1] || prefixMatch?.[2] || prefixMatch?.[3] || "").trim();
+  if (explicitPrefix && roles.length > 0) {
+    const normPrefix = explicitPrefix.toLowerCase();
+    matchedRole = roles.find((r) => {
+      const rn = r.name.trim().toLowerCase();
+      const ri = r.id.trim().toLowerCase();
+      const rb = (r.boundBotName || "").trim().toLowerCase();
+      return normPrefix === rn || normPrefix === ri || rb && normPrefix === rb || rn.length >= 2 && normPrefix.includes(rn);
+    }) ?? null;
+  }
+  if (!matchedRole && combined && roles.length > 0) {
+    const lowerCombined = combined.toLowerCase();
+    matchedRole = roles.find((r) => {
+      const rn = r.name.trim().toLowerCase();
+      const rb = (r.boundBotName || "").trim().toLowerCase();
+      return rn.length >= 2 && lowerCombined.includes(rn) || rb.length >= 2 && lowerCombined.includes(rb);
+    }) ?? null;
+  }
+  if (!matchedRole && combined && roles.length > 0) {
+    for (const fam of ROLE_FAMILY_PATTERNS) {
+      if (!fam.textRe.test(combined)) continue;
+      const candidate = roles.find((r) => fam.roleNameRe.test(`${r.name} ${r.id} ${r.responsibility}`));
+      if (candidate) {
+        matchedRole = candidate;
+        break;
+      }
+    }
+  }
+  if (matchedRole) {
+    const executor = matchedRole.bindingMode === "existing-bot" && matchedRole.boundBotName ? matchedRole.boundBotName : rawAgentClean ? `${rawAgentClean} Worker` : "Worker";
+    return {
+      role: matchedRole.name,
+      author: `${matchedRole.name} \xB7 ${executor}`,
+      executorTag: executor
+    };
+  }
+  const bracketPrefix = title.match(/^(?:\[([^\]]{1,24})\]|【([^】]{1,24})】)/);
+  const standaloneRole = (bracketPrefix?.[1] || bracketPrefix?.[2] || "").trim();
+  if (standaloneRole && !isMachineId(standaloneRole)) {
+    const executor = rawAgentClean ? `${rawAgentClean} Worker` : "Worker";
+    return {
+      role: standaloneRole,
+      author: `${standaloneRole} \xB7 ${executor}`,
+      executorTag: executor
+    };
+  }
+  const fallback = normalizeAuthorLabel(link.agent, link.title);
+  return {
+    role: fallback,
+    author: fallback,
+    ...rawAgentClean ? { executorTag: `${rawAgentClean} Worker` } : {}
+  };
+}
 function normalizeAuthorLabel(rawRole, contextHint) {
   const clean3 = (v) => {
     if (!v) return "";
@@ -6575,7 +6671,7 @@ function buildWorkspaceDemand(ws) {
     gitSummary: null
   };
 }
-function extractItemDetailRecords(item, events, brief) {
+function extractItemDetailRecords(item, events, brief, team = null) {
   const ownerName = item?.owner?.name || item?.assignee?.name || brief.leadBot || "Bot";
   const discussions = [];
   const workLedger = [];
@@ -6648,21 +6744,23 @@ function extractItemDetailRecords(item, events, brief) {
   for (let idx = 0; idx < (item?.links ?? []).length; idx++) {
     const l = item.links[idx];
     if (l.kind !== "dispatch") continue;
-    const actor = normalizeAuthorLabel(l.agent, l.title);
+    const attributed = resolveDispatchRoleAttribution(l, team);
     const ts = l.settledAt ?? l.startedAt ?? brief.updatedAt;
+    const ledgerSummary = l.title && l.report?.subject && !l.report.subject.includes(l.title) ? `${l.title} \xB7 ${l.report.subject}` : l.report?.subject || l.title || "\u6267\u884C\u534F\u4F5C\u4EFB\u52A1";
     workLedger.push({
       id: `${brief.id}-link-${idx}`,
       ts,
-      role: actor,
+      role: attributed.role,
       step: humanizeStateLabel(l.state),
-      summary: cleanSummaryText(l.report?.subject || l.title || "\u6267\u884C\u534F\u4F5C\u4EFB\u52A1", 260)
+      summary: cleanSummaryText(ledgerSummary, 260),
+      ...attributed.executorTag ? { tag: attributed.executorTag } : {}
     });
     if (l.report?.body?.trim()) {
       discussions.push({
         id: `${brief.id}-report-${idx}`,
         ts,
-        role: actor,
-        author: actor,
+        role: attributed.role,
+        author: attributed.author,
         phase: "decision",
         content: cleanSummaryText(
           l.report.subject ? `${l.report.subject}
@@ -8050,6 +8148,7 @@ function buildLeadInstruction(params) {
     "## Execution Contract",
     "",
     "- Roles marked `virtual-worker` are lightweight on-demand roles (not standalone bots): coordinate them by dispatching workers (`orca orchestration worker-start`) or running structured role reviews before implementation.",
+    "- **Worker Title Prefix (Required)**: When dispatching a worker via `orca orchestration worker-start`, prefix the task title with `[<RoleName>]` (e.g. `[\u4EA7\u54C1] ...`, `[\u7814\u53D1] ...`, `[\u6D4B\u8BD5] ...`, `[\u5B89\u5168] ...`) so OrcaWorld attributes discussions, ledger steps, and swimlane nodes to the exact squad role.",
     "- Roles with empty `repos` inherit the squad default repositories listed above.",
     "- Record key role discussions, agreed consensus, execution milestones, and delivery metadata via `team-ctl` so OrcaWorld updates the live swimlane and consensus card.",
     "",

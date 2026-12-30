@@ -439,7 +439,11 @@ export class DemandAggregator {
           }
           enriched.brief.question = pendingQ
         }
-        const extracted = extractItemDetailRecords(item, events, enriched.brief)
+        const { config } = await this.configMgr.loadConfig()
+        const matchedTeam =
+          (enriched.brief.teamId ? config.teams.find((t) => t.id === enriched.brief.teamId) : null) ??
+          findStrictTeamForBot(config.teams, item?.owner?.name || item?.assignee?.name || enriched.brief.leadBot || '')
+        const extracted = extractItemDetailRecords(item, events, enriched.brief, matchedTeam)
         if (enriched.brief.source === 'orca-bot') {
           if (extracted.discussions.length > 0) enriched.discussions = extracted.discussions
           if (extracted.workLedger.length > 0) enriched.workLedger = extracted.workLedger
@@ -1172,14 +1176,21 @@ export class DemandAggregator {
 
         const workLedger: WorkLedgerEntry[] = (item.links ?? [])
           .filter((l) => l.kind === 'dispatch' && (l.latest || l.ref))
-          .map((l, idx) => ({
-            id: `link-${item.number}-${idx}`,
-            ts: l.settledAt ?? l.startedAt ?? updatedAt,
-            role: normalizeAuthorLabel(l.agent, l.title),
-            step: humanizeStateLabel(l.state),
-            summary: cleanSummaryText(l.report?.subject || l.title || '执行协作任务', 200),
-            ...(l.latest || l.ref ? { tag: l.latest || l.ref } : {})
-          }))
+          .map((l, idx) => {
+            const attributed = resolveDispatchRoleAttribution(l, matchedTeam)
+            const summaryText =
+              l.title && l.report?.subject && !l.report.subject.includes(l.title)
+                ? `${l.title} · ${l.report.subject}`
+                : l.report?.subject || l.title || '执行协作任务'
+            return {
+              id: `link-${item.number}-${idx}`,
+              ts: l.settledAt ?? l.startedAt ?? updatedAt,
+              role: attributed.role,
+              step: humanizeStateLabel(l.state),
+              summary: cleanSummaryText(summaryText, 220),
+              ...(attributed.executorTag ? { tag: attributed.executorTag } : l.latest || l.ref ? { tag: l.latest || l.ref } : {})
+            }
+          })
 
         const discussions: DiscussionEntry[] = []
         const descText = (item.description || item.doneMeans || '').trim()
@@ -1647,6 +1658,128 @@ function isMachineId(raw?: string | null): boolean {
   return false
 }
 
+const ROLE_FAMILY_PATTERNS: readonly { roleNameRe: RegExp; textRe: RegExp }[] = [
+  {
+    roleNameRe: /产品|pm|product/i,
+    textRe: /产品|需求分析|交互|原型|prd|product|ux|ui/i
+  },
+  {
+    roleNameRe: /研发|开发|架构|后端|前端|dev|eng|cto|backend|frontend/i,
+    textRe: /研发|架构|开发|后端|前端|接口|代码|重构|实现|architecture|backend|frontend|engineer|implement|code|\bdev\b/i
+  },
+  {
+    roleNameRe: /测试|质量|qa|test/i,
+    textRe: /测试|回归|验收|用例|压测|pytest|unittest|\bqa\b|\btest\b|verify/i
+  },
+  {
+    roleNameRe: /安全|风控|sec|security|risk/i,
+    textRe: /安全|注入|渗透|合规|审计|风控|security|audit|risk|injection/i
+  },
+  {
+    roleNameRe: /数据|回测|策略|盘面|data|quant|backtest/i,
+    textRe: /数据|采集|行情|回测|因子|策略|quant|backtest|market/i
+  }
+]
+
+/**
+ * Resolves a dispatched worker's real squad role (e.g. "产品" / "研发") and execution carrier
+ * (e.g. "Antigravity Worker" or bound sub-bot name) instead of collapsing everything to "Antigravity".
+ */
+export function resolveDispatchRoleAttribution(
+  link: { agent?: string; title?: string; report?: { subject?: string; body?: string } | null },
+  team: TeamDefinition | null
+): { role: string; author: string; executorTag?: string } {
+  const title = (link.title || '').trim()
+  const subject = (link.report?.subject || '').trim()
+  const combined = `${title} ${subject}`.trim()
+
+  const rawAgentClean = (() => {
+    const stripped = (link.agent || '').trim().replace(/^(?:orca_session_id:|bot:|agent:)/i, '')
+    if (!stripped || isMachineId(stripped)) return ''
+    const lower = stripped.toLowerCase()
+    if (lower === 'worker') return ''
+    return KNOWN_AGENT_NAMES[lower] || stripped
+  })()
+
+  const roles = team ? [...team.roles].sort((a, b) => a.order - b.order) : []
+  let matchedRole = null as (typeof roles)[number] | null
+
+  // 1. Explicit bracket/colon prefix: `[产品] ...`, `【研发】...`, `产品：...`, `研发: ...`
+  const prefixMatch = title.match(/^(?:\[([^\]]{1,24})\]|【([^】]{1,24})】|([^:：\s]{1,16})[:：])/)
+  const explicitPrefix = (prefixMatch?.[1] || prefixMatch?.[2] || prefixMatch?.[3] || '').trim()
+  if (explicitPrefix && roles.length > 0) {
+    const normPrefix = explicitPrefix.toLowerCase()
+    matchedRole =
+      roles.find((r) => {
+        const rn = r.name.trim().toLowerCase()
+        const ri = r.id.trim().toLowerCase()
+        const rb = (r.boundBotName || '').trim().toLowerCase()
+        return (
+          normPrefix === rn ||
+          normPrefix === ri ||
+          (rb && normPrefix === rb) ||
+          (rn.length >= 2 && normPrefix.includes(rn))
+        )
+      }) ?? null
+  }
+
+  // 2. Direct role name or bound bot name match in title/subject
+  if (!matchedRole && combined && roles.length > 0) {
+    const lowerCombined = combined.toLowerCase()
+    matchedRole =
+      roles.find((r) => {
+        const rn = r.name.trim().toLowerCase()
+        const rb = (r.boundBotName || '').trim().toLowerCase()
+        return (rn.length >= 2 && lowerCombined.includes(rn)) || (rb.length >= 2 && lowerCombined.includes(rb))
+      }) ?? null
+  }
+
+  // 3. Semantic role-family fallback (e.g. "架构调研" -> squad role "研发")
+  if (!matchedRole && combined && roles.length > 0) {
+    for (const fam of ROLE_FAMILY_PATTERNS) {
+      if (!fam.textRe.test(combined)) continue
+      const candidate = roles.find((r) => fam.roleNameRe.test(`${r.name} ${r.id} ${r.responsibility}`))
+      if (candidate) {
+        matchedRole = candidate
+        break
+      }
+    }
+  }
+
+  if (matchedRole) {
+    const executor =
+      matchedRole.bindingMode === 'existing-bot' && matchedRole.boundBotName
+        ? matchedRole.boundBotName
+        : rawAgentClean
+          ? `${rawAgentClean} Worker`
+          : 'Worker'
+    return {
+      role: matchedRole.name,
+      author: `${matchedRole.name} · ${executor}`,
+      executorTag: executor
+    }
+  }
+
+  // 4. Even without a configured squad, honor explicit `[Role]` prefix in title
+  const bracketPrefix = title.match(/^(?:\[([^\]]{1,24})\]|【([^】]{1,24})】)/)
+  const standaloneRole = (bracketPrefix?.[1] || bracketPrefix?.[2] || '').trim()
+  if (standaloneRole && !isMachineId(standaloneRole)) {
+    const executor = rawAgentClean ? `${rawAgentClean} Worker` : 'Worker'
+    return {
+      role: standaloneRole,
+      author: `${standaloneRole} · ${executor}`,
+      executorTag: executor
+    }
+  }
+
+  const fallback = normalizeAuthorLabel(link.agent, link.title)
+  return {
+    role: fallback,
+    author: fallback,
+    ...(rawAgentClean ? { executorTag: `${rawAgentClean} Worker` } : {})
+  }
+}
+
 export function normalizeAuthorLabel(rawRole?: string | null, contextHint?: string | null): string {
   const clean = (v?: string | null): string => {
     if (!v) return ''
@@ -2040,7 +2173,8 @@ function buildWorkspaceDemand(ws: OrcaWorktreePsRaw): DemandSnapshot {
 function extractItemDetailRecords(
   item: OrcaBotItemRaw | undefined,
   events: OrcaBotItemEventRaw[],
-  brief: DemandBrief
+  brief: DemandBrief,
+  team: TeamDefinition | null = null
 ): { discussions: DiscussionEntry[]; workLedger: WorkLedgerEntry[] } {
   const ownerName = item?.owner?.name || item?.assignee?.name || brief.leadBot || 'Bot'
   const discussions: DiscussionEntry[] = []
@@ -2118,21 +2252,26 @@ function extractItemDetailRecords(
   for (let idx = 0; idx < (item?.links ?? []).length; idx++) {
     const l = item!.links![idx]
     if (l.kind !== 'dispatch') continue
-    const actor = normalizeAuthorLabel(l.agent, l.title)
+    const attributed = resolveDispatchRoleAttribution(l, team)
     const ts = l.settledAt ?? l.startedAt ?? brief.updatedAt
+    const ledgerSummary =
+      l.title && l.report?.subject && !l.report.subject.includes(l.title)
+        ? `${l.title} · ${l.report.subject}`
+        : l.report?.subject || l.title || '执行协作任务'
     workLedger.push({
       id: `${brief.id}-link-${idx}`,
       ts,
-      role: actor,
+      role: attributed.role,
       step: humanizeStateLabel(l.state),
-      summary: cleanSummaryText(l.report?.subject || l.title || '执行协作任务', 260)
+      summary: cleanSummaryText(ledgerSummary, 260),
+      ...(attributed.executorTag ? { tag: attributed.executorTag } : {})
     })
     if (l.report?.body?.trim()) {
       discussions.push({
         id: `${brief.id}-report-${idx}`,
         ts,
-        role: actor,
-        author: actor,
+        role: attributed.role,
+        author: attributed.author,
         phase: 'decision',
         content: cleanSummaryText(
           l.report.subject ? `${l.report.subject}\n${l.report.body}` : l.report.body,

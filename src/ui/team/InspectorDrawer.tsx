@@ -10,6 +10,7 @@ import {
   humanizeWorkspaceLabel,
   isInternalRawId,
   isOwnerChatMessage,
+  matchLedgerRole,
   resolveRoleColorToken,
   type InspectorTarget,
   type NeedsYouDraftState,
@@ -369,12 +370,7 @@ export function InspectorDrawer({
 
   const filteredLedger =
     target.kind === 'role'
-      ? workLedger.filter((w) => {
-          const r = w.role.trim().toLowerCase()
-          const id = target.roleId.trim().toLowerCase()
-          const name = target.roleName.trim().toLowerCase()
-          return r === id || r === name || r.includes(id) || id.includes(r)
-        })
+      ? workLedger.filter((w) => matchLedgerRole(w.role, { id: target.roleId, name: target.roleName }))
       : workLedger
   const visibleLedger = filteredLedger.length > 0 ? filteredLedger : workLedger
   const isNonGitDelivery = gitSummary ? !gitSummary.isGit : false

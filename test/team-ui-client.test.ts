@@ -1169,4 +1169,78 @@ describe('Team UI Client & View Helpers', () => {
     locked = pruneSyncedNeedsYou(locked, [dSynced])
     assert.deepEqual(locked, {})
   })
+
+  it('highlights only participating squad roles in swimlane, attaches executor carrier, and avoids duplicated role prefixes', () => {
+    assert.equal(humanizeActorLabel('产品', '产品 · Antigravity Worker', 'zh'), '产品 · Antigravity Worker')
+    assert.equal(humanizeActorLabel('研发', '研发 · DevBot', 'zh'), '研发 · DevBot')
+
+    const config: TeamConfig = {
+      version: 2,
+      activeTeamId: 'team-hanglv',
+      teams: [
+        {
+          id: 'team-hanglv',
+          name: '航旅agent',
+          scenario: 'custom',
+          description: '航旅小队',
+          leadRole: { name: '团队总控', botName: 'Agent项目负责人', responsibility: '总控' },
+          roles: [
+            {
+              id: 'role-pm',
+              name: '产品',
+              responsibility: '产品流程',
+              order: 1,
+              bindingMode: 'virtual-worker',
+              boundBotName: null,
+              repos: [{ workspaceName: 'hanglv-agent', workspacePath: '/repo/hanglv', repoName: 'nhl-agent-ser', repoPath: '/repo/hanglv/nhl-agent-ser', isGit: true }]
+            },
+            { id: 'role-dev', name: '研发', responsibility: '研发架构', order: 2, bindingMode: 'virtual-worker', boundBotName: null, repos: [] },
+            { id: 'role-qa', name: '测试', responsibility: '测试验证', order: 3, bindingMode: 'virtual-worker', boundBotName: null, repos: [] }
+          ]
+        }
+      ]
+    }
+
+    const demand: DemandSnapshot = {
+      brief: {
+        id: 'item-13',
+        title: '多航司混合接入产品与架构设计',
+        leadBot: 'Agent项目负责人',
+        teamId: 'team-hanglv',
+        teamName: '航旅agent',
+        status: 'delivered',
+        round: 1,
+        source: 'orca-bot',
+        createdAt: 1000,
+        updatedAt: 2000
+      },
+      discussions: [],
+      consensus: null,
+      workLedger: [
+        { id: 'w1', ts: 1500, role: '产品', step: '已完成', summary: '产品调研完成：多航司混合接入方案报告', tag: 'Antigravity Worker' },
+        { id: 'w2', ts: 1600, role: '研发 · Antigravity Worker', step: '已完成', summary: '架构调研：多航司异构聚合架构设计', tag: 'Antigravity Worker' }
+      ],
+      delivery: null,
+      gitSummary: null
+    }
+
+    const model = buildSwimlaneModel(demand, config, 'zh')
+    const pmNode = model.roleNodes.find((n) => n.title === '产品')!
+    const devNode = model.roleNodes.find((n) => n.title === '研发')!
+    const qaNode = model.roleNodes.find((n) => n.title === '测试')!
+
+    assert.equal(pmNode.accent, 'spruce')
+    assert.ok(pmNode.kicker.includes('Antigravity Worker'))
+    assert.ok(pmNode.summary.includes('产品调研完成'))
+    assert.equal(devNode.accent, 'spruce')
+    assert.ok(devNode.summary.includes('架构调研'))
+    assert.ok(devNode.repoChips.some((c) => c.name === 'nhl-agent-ser'), 'empty-repo role must inherit squad repo chips')
+    assert.equal(qaNode.accent, 'neutral', 'non-participating role must remain neutral even when demand is delivered')
+
+    const layout = computeSwimlaneLayout(model, 'delivered')
+    const qaEdges = layout.edges.filter((e) => e.sourceId === qaNode.id || e.targetId === qaNode.id)
+    const pmEdges = layout.edges.filter((e) => e.sourceId === pmNode.id || e.targetId === pmNode.id)
+    assert.ok(qaEdges.length === 2 && qaEdges.every((e) => e.inactive === true))
+    assert.ok(pmEdges.length === 2 && pmEdges.every((e) => !e.inactive))
+  })
 })

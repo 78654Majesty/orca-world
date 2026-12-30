@@ -1010,7 +1010,12 @@ export function humanizeActorLabel(rawRole?: string | null, rawAuthor?: string |
   }
   const roleLabel = cleanPart(rawRole)
   const authorLabel = cleanPart(rawAuthor)
-  if (roleLabel && authorLabel && roleLabel.toLowerCase() !== authorLabel.toLowerCase()) {
+  if (
+    roleLabel &&
+    authorLabel &&
+    roleLabel.toLowerCase() !== authorLabel.toLowerCase() &&
+    !authorLabel.toLowerCase().startsWith(roleLabel.toLowerCase())
+  ) {
     return `${roleLabel} · ${authorLabel}`
   }
   return authorLabel || roleLabel || translate(lang, 'drawer.actorWorker')
@@ -1043,12 +1048,19 @@ export function statusAccent(status: DemandSnapshot['brief']['status']): 'terrac
   }
 }
 
-function matchLedgerRole(entryRole: string, role: Pick<DynamicTeamRole, 'id' | 'name'>): boolean {
+export function matchLedgerRole(entryRole: string, role: Pick<DynamicTeamRole, 'id' | 'name' | 'boundBotName'>): boolean {
   const normEntry = entryRole.trim().toLowerCase()
   const normId = role.id.trim().toLowerCase()
   const normName = role.name.trim().toLowerCase()
+  const normBot = (role.boundBotName || '').trim().toLowerCase()
   if (!normEntry) return false
-  return normEntry === normId || normEntry === normName || normEntry.includes(normId) || normId.includes(normEntry)
+  return (
+    normEntry === normId ||
+    normEntry === normName ||
+    (normBot.length > 0 && (normEntry === normBot || normEntry.includes(normBot))) ||
+    (normName.length >= 2 && normEntry.includes(normName)) ||
+    (normId.length >= 2 && (normEntry.includes(normId) || normId.includes(normEntry)))
+  )
 }
 
 export function buildSwimlaneModel(demand: DemandSnapshot, config: TeamConfig | null, lang: Lang = 'zh'): SwimlaneModel {
@@ -1198,17 +1210,27 @@ export function buildSwimlaneModel(demand: DemandSnapshot, config: TeamConfig | 
           }))
         })()
 
+  const squadRepoNames = [...new Set(configuredRoles.flatMap((r) => r.repos.map((repo) => repo.repoName)))]
   const roleNodes: SwimlaneNodeSummary[] = fallbackRoles.map((role, idx) => {
     const logs = workLedger.filter((w) => matchLedgerRole(w.role, role))
     const lastLog = logs[logs.length - 1]
     const roleTasks = (consensus?.tasks ?? []).filter((task) => matchLedgerRole(task.ownerRole, role))
-    const chips = [...new Set(role.repos.map((r) => r.repoName))].slice(0, 4).map((name) => ({
+    const ownRepoNames = [...new Set(role.repos.map((r) => r.repoName))]
+    const effectiveRepoNames = ownRepoNames.length > 0 ? ownRepoNames : squadRepoNames
+    const chips = effectiveRepoNames.slice(0, 4).map((name) => ({
       name,
       hit: hitRepoNames.has(name)
     }))
     const hasFailed = logs.some((l) => typeof l.exitCode === 'number' && l.exitCode !== 0)
-    const kickerSuffix = role.bindingMode === 'existing-bot' && role.boundBotName ? ` · ${role.boundBotName}` : ''
+    const cleanExecutorTag = lastLog?.tag && !isInternalRawId(lastLog.tag) ? lastLog.tag : ''
+    const kickerSuffix =
+      role.bindingMode === 'existing-bot' && role.boundBotName
+        ? ` · ${role.boundBotName}`
+        : cleanExecutorTag
+          ? ` · ${cleanExecutorTag}`
+          : ''
     const cleanLogSummary = lastLog ? humanizeText(lastLog.summary) : ''
+    const hasParticipated = logs.length > 0 || roleTasks.length > 0
     return {
       id: `col2-role-${role.id}`,
       target: { kind: 'role', roleId: role.id, roleName: role.name, tab: 'ledger' },
@@ -1228,11 +1250,11 @@ export function buildSwimlaneModel(demand: DemandSnapshot, config: TeamConfig | 
             : t('lane.roleIdle'),
       accent: hasFailed
         ? 'terracotta'
-        : brief.status === 'delivered'
-          ? 'spruce'
-          : logs.length > 0 || roleTasks.length > 0
-            ? 'indigo'
-            : 'neutral',
+        : hasParticipated
+          ? brief.status === 'delivered'
+            ? 'spruce'
+            : 'indigo'
+          : 'neutral',
       repoChips: chips
     }
   })

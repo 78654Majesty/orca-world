@@ -8922,7 +8922,7 @@ function humanizeActorLabel(rawRole, rawAuthor, lang = "zh") {
   };
   const roleLabel = cleanPart(rawRole);
   const authorLabel = cleanPart(rawAuthor);
-  if (roleLabel && authorLabel && roleLabel.toLowerCase() !== authorLabel.toLowerCase()) {
+  if (roleLabel && authorLabel && roleLabel.toLowerCase() !== authorLabel.toLowerCase() && !authorLabel.toLowerCase().startsWith(roleLabel.toLowerCase())) {
     return `${roleLabel} \xB7 ${authorLabel}`;
   }
   return authorLabel || roleLabel || translate(lang, "drawer.actorWorker");
@@ -8950,8 +8950,9 @@ function matchLedgerRole(entryRole, role) {
   const normEntry = entryRole.trim().toLowerCase();
   const normId = role.id.trim().toLowerCase();
   const normName = role.name.trim().toLowerCase();
+  const normBot = (role.boundBotName || "").trim().toLowerCase();
   if (!normEntry) return false;
-  return normEntry === normId || normEntry === normName || normEntry.includes(normId) || normId.includes(normEntry);
+  return normEntry === normId || normEntry === normName || normBot.length > 0 && (normEntry === normBot || normEntry.includes(normBot)) || normName.length >= 2 && normEntry.includes(normName) || normId.length >= 2 && (normEntry.includes(normId) || normId.includes(normEntry));
 }
 function buildSwimlaneModel(demand, config, lang = "zh") {
   const t = (key, vars) => translate(lang, key, vars);
@@ -9064,17 +9065,22 @@ function buildSwimlaneModel(demand, config, lang = "zh") {
       repos: []
     }));
   })();
+  const squadRepoNames = [...new Set(configuredRoles.flatMap((r) => r.repos.map((repo) => repo.repoName)))];
   const roleNodes = fallbackRoles.map((role, idx) => {
     const logs = workLedger.filter((w) => matchLedgerRole(w.role, role));
     const lastLog = logs[logs.length - 1];
     const roleTasks = (consensus?.tasks ?? []).filter((task) => matchLedgerRole(task.ownerRole, role));
-    const chips = [...new Set(role.repos.map((r) => r.repoName))].slice(0, 4).map((name) => ({
+    const ownRepoNames = [...new Set(role.repos.map((r) => r.repoName))];
+    const effectiveRepoNames = ownRepoNames.length > 0 ? ownRepoNames : squadRepoNames;
+    const chips = effectiveRepoNames.slice(0, 4).map((name) => ({
       name,
       hit: hitRepoNames.has(name)
     }));
     const hasFailed = logs.some((l) => typeof l.exitCode === "number" && l.exitCode !== 0);
-    const kickerSuffix = role.bindingMode === "existing-bot" && role.boundBotName ? ` \xB7 ${role.boundBotName}` : "";
+    const cleanExecutorTag = lastLog?.tag && !isInternalRawId(lastLog.tag) ? lastLog.tag : "";
+    const kickerSuffix = role.bindingMode === "existing-bot" && role.boundBotName ? ` \xB7 ${role.boundBotName}` : cleanExecutorTag ? ` \xB7 ${cleanExecutorTag}` : "";
     const cleanLogSummary = lastLog ? humanizeText(lastLog.summary) : "";
+    const hasParticipated = logs.length > 0 || roleTasks.length > 0;
     return {
       id: `col2-role-${role.id}`,
       target: { kind: "role", roleId: role.id, roleName: role.name, tab: "ledger" },
@@ -9082,7 +9088,7 @@ function buildSwimlaneModel(demand, config, lang = "zh") {
       title: role.name,
       summary: lastLog ? `${cleanLogSummary || lastLog.step}` : roleTasks.length > 0 ? t("lane.roleTasksSummary", { count: roleTasks.length, first: roleTasks[0].title }) : role.responsibility || t("lane.roleWaiting"),
       statusLabel: hasFailed ? t("lane.roleAttention") : logs.length > 0 ? t("lane.roleSteps", { count: logs.length }) : roleTasks.length > 0 ? t("lane.roleTaskCount", { count: roleTasks.length }) : t("lane.roleIdle"),
-      accent: hasFailed ? "terracotta" : brief.status === "delivered" ? "spruce" : logs.length > 0 || roleTasks.length > 0 ? "indigo" : "neutral",
+      accent: hasFailed ? "terracotta" : hasParticipated ? brief.status === "delivered" ? "spruce" : "indigo" : "neutral",
       repoChips: chips
     };
   });
@@ -9471,12 +9477,7 @@ function InspectorDrawer({
     }
     await onRefresh();
   };
-  const filteredLedger = target.kind === "role" ? workLedger.filter((w) => {
-    const r = w.role.trim().toLowerCase();
-    const id = target.roleId.trim().toLowerCase();
-    const name = target.roleName.trim().toLowerCase();
-    return r === id || r === name || r.includes(id) || id.includes(r);
-  }) : workLedger;
+  const filteredLedger = target.kind === "role" ? workLedger.filter((w) => matchLedgerRole(w.role, { id: target.roleId, name: target.roleName })) : workLedger;
   const visibleLedger = filteredLedger.length > 0 ? filteredLedger : workLedger;
   const isNonGitDelivery = gitSummary ? !gitSummary.isGit : false;
   const workspaceDisplay = humanizeWorkspaceLabel(
@@ -10135,14 +10136,14 @@ var COL_W_3 = 208;
 var MIN_STAGE_H_4 = 340;
 var MIN_STAGE_H_3 = 260;
 var PILL_CLEARANCE = 4;
-function makeEdge(id, src, dst, dur) {
+function makeEdge(id, src, dst, dur, inactive = false) {
   const x1 = src.x + src.w;
   const y1 = src.y + src.h / 2;
   const x2 = dst.x;
   const y2 = dst.y + dst.h / 2;
   const dx = (x2 - x1) * 0.5;
   const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
-  return { id, sourceId: src.id, targetId: dst.id, x1, y1, x2, y2, d, dur };
+  return { id, sourceId: src.id, targetId: dst.id, x1, y1, x2, y2, d, dur, ...inactive ? { inactive: true } : {} };
 }
 function computeSwimlaneLayout(model, status = "discussing") {
   const isNeedsYou = status === "needs_you";
@@ -10299,12 +10300,14 @@ function computeSwimlaneLayout(model, status = "discussing") {
   };
   const nodes = [briefPlacement, ...rolePlacements, agentPlacement, deliveryPlacement];
   const edges = [];
+  const anyActiveRole = rolePlacements.some((rp) => rp.node.accent !== "neutral");
   if (rolePlacements.length > 0) {
     rolePlacements.forEach((rolePlacement, idx) => {
       const durIn = `${(2.4 + idx % 3 * 0.35).toFixed(2)}s`;
       const durOut = `${(2.6 + idx % 3 * 0.35).toFixed(2)}s`;
-      edges.push(makeEdge(`e-brief-role-${idx}`, briefPlacement, rolePlacement, durIn));
-      edges.push(makeEdge(`e-role-agent-${idx}`, rolePlacement, agentPlacement, durOut));
+      const isInactiveRole = anyActiveRole && rolePlacement.node.accent === "neutral";
+      edges.push(makeEdge(`e-brief-role-${idx}`, briefPlacement, rolePlacement, durIn, isInactiveRole));
+      edges.push(makeEdge(`e-role-agent-${idx}`, rolePlacement, agentPlacement, durOut, isInactiveRole));
     });
   } else {
     edges.push(makeEdge("e-brief-agent-direct", briefPlacement, agentPlacement, "2.4s"));
@@ -10511,8 +10514,15 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                   viewBox: `0 0 ${layout.stageWidth} ${layout.stageHeight}`,
                   style: { position: "absolute", inset: 0, pointerEvents: "none" },
                   "aria-hidden": "true",
-                  children: layout.edges.map((edge) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("g", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("path", { d: edge.d, className: `tw-edge-path edge-${edgeTone}` }),
+                  children: layout.edges.map((edge) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("g", { style: edge.inactive ? { opacity: 0.3 } : void 0, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                      "path",
+                      {
+                        d: edge.d,
+                        className: `tw-edge-path edge-${edgeTone}`,
+                        strokeDasharray: edge.inactive ? "4 4" : void 0
+                      }
+                    ),
                     /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                       "rect",
                       {
@@ -10533,7 +10543,7 @@ function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }) {
                         className: `tw-edge-port edge-${edgeTone}`
                       }
                     ),
-                    animateEdge ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("rect", { width: "6", height: "6", x: "-3", y: "-3", fill: "var(--px-accent)", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("animateMotion", { dur: edge.dur, repeatCount: "indefinite", path: edge.d }) }) : null
+                    animateEdge && !edge.inactive ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("rect", { width: "6", height: "6", x: "-3", y: "-3", fill: "var(--px-accent)", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("animateMotion", { dur: edge.dur, repeatCount: "indefinite", path: edge.d }) }) : null
                   ] }, edge.id))
                 }
               ),

@@ -15,7 +15,8 @@ import {
   DemandAggregator,
   extractLatestPendingQuestion,
   fitSnapshotBudget,
-  normalizeQuestion
+  normalizeQuestion,
+  resolveDispatchRoleAttribution
 } from '../src/worker/team/demand-aggregator.ts'
 import type { ExecRunner } from '../src/worker/team/exec-limiter.ts'
 import type { GitVerifier } from '../src/worker/team/git-verifier.ts'
@@ -1299,5 +1300,55 @@ describe('DemandAggregator', () => {
 
       agg.stop()
     })
+  })
+
+  it('attributes dispatched workers to real squad roles + execution carrier instead of collapsing to Antigravity', () => {
+    const team = {
+      id: 'team-hanglv',
+      name: '航旅agent',
+      scenario: 'custom' as const,
+      description: '航旅多角色团队',
+      leadRole: { name: '团队总控', botName: 'Agent项目负责人', responsibility: '总控' },
+      roles: [
+        { id: 'role-pm', name: '产品', responsibility: '产品方案', order: 1, bindingMode: 'virtual-worker' as const, boundBotName: null, repos: [] },
+        { id: 'role-dev', name: '研发', responsibility: '系统架构与开发', order: 2, bindingMode: 'virtual-worker' as const, boundBotName: null, repos: [] },
+        { id: 'role-qa', name: '测试', responsibility: '测试验收', order: 3, bindingMode: 'existing-bot' as const, boundBotName: 'QABot', repos: [] },
+        { id: 'role-sec', name: '安全', responsibility: 'AI安全防注入', order: 4, bindingMode: 'virtual-worker' as const, boundBotName: null, repos: [] }
+      ]
+    }
+
+    // 1. Direct role name in title ("产品调研：...")
+    const pm = resolveDispatchRoleAttribution(
+      { agent: 'antigravity', title: '产品调研：东航文档与三端多航司交互设计' },
+      team
+    )
+    assert.equal(pm.role, '产品')
+    assert.equal(pm.author, '产品 · Antigravity Worker')
+    assert.equal(pm.executorTag, 'Antigravity Worker')
+
+    // 2. Semantic role fallback ("架构调研：..." -> squad role "研发")
+    const dev = resolveDispatchRoleAttribution(
+      { agent: 'antigravity', title: '架构调研：nhl-agent-ser与多航司异构聚合架构设计' },
+      team
+    )
+    assert.equal(dev.role, '研发')
+    assert.equal(dev.author, '研发 · Antigravity Worker')
+
+    // 3. Explicit [Role] prefix + existing-bot carrier
+    const qa = resolveDispatchRoleAttribution(
+      { agent: 'codex', title: '[测试] 回归验证多航司接口' },
+      team
+    )
+    assert.equal(qa.role, '测试')
+    assert.equal(qa.author, '测试 · QABot')
+    assert.equal(qa.executorTag, 'QABot')
+
+    // 4. Standalone [Role] prefix without team config
+    const custom = resolveDispatchRoleAttribution(
+      { agent: 'claude', title: '[风控] 极端行情仓位核查' },
+      null
+    )
+    assert.equal(custom.role, '风控')
+    assert.equal(custom.author, '风控 · Claude Worker')
   })
 })

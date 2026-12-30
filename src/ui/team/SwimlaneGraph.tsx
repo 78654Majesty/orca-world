@@ -46,6 +46,7 @@ export interface SwimlaneEdgePlacement {
   y2: number
   d: string
   dur: string
+  inactive?: boolean
 }
 
 export interface SwimlanePillPlacement {
@@ -87,7 +88,8 @@ function makeEdge(
   id: string,
   src: SwimlaneNodePlacement,
   dst: SwimlaneNodePlacement,
-  dur: string
+  dur: string,
+  inactive = false
 ): SwimlaneEdgePlacement {
   const x1 = src.x + src.w
   const y1 = src.y + src.h / 2
@@ -95,7 +97,7 @@ function makeEdge(
   const y2 = dst.y + dst.h / 2
   const dx = (x2 - x1) * 0.5
   const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
-  return { id, sourceId: src.id, targetId: dst.id, x1, y1, x2, y2, d, dur }
+  return { id, sourceId: src.id, targetId: dst.id, x1, y1, x2, y2, d, dur, ...(inactive ? { inactive: true } : {}) }
 }
 
 /**
@@ -277,12 +279,14 @@ export function computeSwimlaneLayout(
   const nodes: SwimlaneNodePlacement[] = [briefPlacement, ...rolePlacements, agentPlacement, deliveryPlacement]
   const edges: SwimlaneEdgePlacement[] = []
 
+  const anyActiveRole = rolePlacements.some((rp) => rp.node.accent !== 'neutral')
   if (rolePlacements.length > 0) {
     rolePlacements.forEach((rolePlacement, idx) => {
       const durIn = `${(2.4 + (idx % 3) * 0.35).toFixed(2)}s`
       const durOut = `${(2.6 + (idx % 3) * 0.35).toFixed(2)}s`
-      edges.push(makeEdge(`e-brief-role-${idx}`, briefPlacement, rolePlacement, durIn))
-      edges.push(makeEdge(`e-role-agent-${idx}`, rolePlacement, agentPlacement, durOut))
+      const isInactiveRole = anyActiveRole && rolePlacement.node.accent === 'neutral'
+      edges.push(makeEdge(`e-brief-role-${idx}`, briefPlacement, rolePlacement, durIn, isInactiveRole))
+      edges.push(makeEdge(`e-role-agent-${idx}`, rolePlacement, agentPlacement, durOut, isInactiveRole))
     })
   } else {
     edges.push(makeEdge('e-brief-agent-direct', briefPlacement, agentPlacement, '2.4s'))
@@ -529,8 +533,12 @@ export function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }
           aria-hidden="true"
         >
           {layout.edges.map((edge) => (
-            <g key={edge.id}>
-              <path d={edge.d} className={`tw-edge-path edge-${edgeTone}`} />
+            <g key={edge.id} style={edge.inactive ? { opacity: 0.3 } : undefined}>
+              <path
+                d={edge.d}
+                className={`tw-edge-path edge-${edgeTone}`}
+                strokeDasharray={edge.inactive ? '4 4' : undefined}
+              />
               <rect
                 x={edge.x1 - 2.5}
                 y={edge.y1 - 2.5}
@@ -545,7 +553,7 @@ export function SwimlaneGraph({ demand, config, selectedTarget, onSelectTarget }
                 height="5"
                 className={`tw-edge-port edge-${edgeTone}`}
               />
-              {animateEdge ? (
+              {animateEdge && !edge.inactive ? (
                 <rect width="6" height="6" x="-3" y="-3" fill="var(--px-accent)">
                   <animateMotion dur={edge.dur} repeatCount="indefinite" path={edge.d} />
                 </rect>

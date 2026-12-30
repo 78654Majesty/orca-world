@@ -785,6 +785,7 @@ function buildLeadInstruction(params: {
     '## Execution Contract',
     '',
     '- Roles marked `virtual-worker` are lightweight on-demand roles (not standalone bots): coordinate them by dispatching workers (`orca orchestration worker-start`) or running structured role reviews before implementation.',
+    '- **Worker Title Prefix (Required)**: When dispatching a worker via `orca orchestration worker-start`, prefix the task title with `[<RoleName>]` (e.g. `[产品] ...`, `[研发] ...`, `[测试] ...`, `[安全] ...`) so OrcaWorld attributes discussions, ledger steps, and swimlane nodes to the exact squad role.',
     '- Roles with empty `repos` inherit the squad default repositories listed above.',
     '- Record key role discussions, agreed consensus, execution milestones, and delivery metadata via `team-ctl` so OrcaWorld updates the live swimlane and consensus card.',
     '',
